@@ -19,7 +19,7 @@ export class WaveManager {
         return LEVELS[Math.min(this.currentLevel, LEVELS.length - 1)];
     }
 
-    update(deltaTime, camera, baseX, baseY, playerX, playerY) {
+    update(deltaTime, camera, baseX, baseY, playerX, playerY, baseRadius = 30) {
         if (this.betweenLevels) {
             this.betweenLevelsTimer += deltaTime;
             if (this.betweenLevelsTimer >= this.betweenLevelsDuration) {
@@ -27,7 +27,7 @@ export class WaveManager {
                 this.betweenLevelsTimer = 0;
                 this.startNextLevel();
             }
-            this.updateEnemies(deltaTime, baseX, baseY, playerX, playerY);
+            this.updateEnemies(deltaTime, baseX, baseY, playerX, playerY, baseRadius);
             this.updateEnemyProjectiles(deltaTime);
             return;
         }
@@ -46,7 +46,7 @@ export class WaveManager {
             this.enemiesSpawned++;
         }
 
-        this.updateEnemies(deltaTime, baseX, baseY, playerX, playerY);
+        this.updateEnemies(deltaTime, baseX, baseY, playerX, playerY, baseRadius);
         this.handleEnemyShooting(playerX, playerY);
         this.updateEnemyProjectiles(deltaTime);
 
@@ -55,13 +55,15 @@ export class WaveManager {
         }
     }
 
-    updateEnemies(deltaTime, baseX, baseY, playerX, playerY) {
+    updateEnemies(deltaTime, baseX, baseY, playerX, playerY, baseRadius = 30) {
         for (const enemy of this.enemies) {
             if (!enemy.alive) continue;
 
-            const tx = enemy.config.behavior === 'TARGET_PLAYER' ? playerX : baseX;
-            const ty = enemy.config.behavior === 'TARGET_PLAYER' ? playerY : baseY;
-            enemy.update(deltaTime, tx, ty);
+            if (enemy.config.behavior === 'TARGET_PLAYER') {
+                enemy.update(deltaTime, playerX, playerY);
+            } else {
+                enemy.update(deltaTime, baseX, baseY, baseRadius);
+            }
         }
         this.enemies = this.enemies.filter(e => e.alive);
     }
@@ -107,7 +109,13 @@ export class WaveManager {
         enemyConfig.speed = Math.round(enemyConfig.speed * config.speedMult);
 
         const { x, y } = this.getSpawnPosition(camera);
-        this.enemies.push(new Enemy(x, y, enemyConfig));
+        const enemy = new Enemy(x, y, enemyConfig);
+
+        if (Math.random() < 0.06) {
+            enemy.isBrilliant = true;
+        }
+
+        this.enemies.push(enemy);
     }
 
     spawnBoss(camera, config) {
@@ -123,11 +131,36 @@ export class WaveManager {
         this.enemies.push(new Enemy(x, y, enemyConfig));
     }
 
-    getSpawnPosition(camera, mapRadius = 2500) {
-        const angle = Math.random() * Math.PI * 2;
-        const spawnDist = mapRadius - 100 + Math.random() * 80;
-        const x = Math.cos(angle) * spawnDist;
-        const y = Math.sin(angle) * spawnDist;
+    getSpawnPosition(camera, mapRadius = 1750) {
+        const side = Math.floor(Math.random() * 4);
+        const margin = 60;
+        let x, y;
+
+        switch (side) {
+            case 0:
+                x = camera.x - margin;
+                y = camera.y + Math.random() * camera.height;
+                break;
+            case 1:
+                x = camera.x + camera.width + margin;
+                y = camera.y + Math.random() * camera.height;
+                break;
+            case 2:
+                x = camera.x + Math.random() * camera.width;
+                y = camera.y - margin;
+                break;
+            case 3:
+                x = camera.x + Math.random() * camera.width;
+                y = camera.y + camera.height + margin;
+                break;
+        }
+
+        const distFromCenter = Math.sqrt(x * x + y * y);
+        if (distFromCenter > mapRadius) {
+            const angle = Math.atan2(y, x);
+            x = Math.cos(angle) * (mapRadius - 50);
+            y = Math.sin(angle) * (mapRadius - 50);
+        }
 
         return { x, y };
     }

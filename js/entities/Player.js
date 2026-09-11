@@ -70,7 +70,7 @@ export class Player extends Entity {
 
         const distSq = this.x * this.x + this.y * this.y;
         if (distSq > 0) {
-            const maxDist = 2500 - this.radius;
+            const maxDist = 1750 - this.radius;
             if (distSq > maxDist * maxDist) {
                 const dist = Math.sqrt(distSq);
                 this.x = (this.x / dist) * maxDist;

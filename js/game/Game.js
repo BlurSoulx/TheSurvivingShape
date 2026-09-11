@@ -8,6 +8,12 @@ import { Shop } from '../systems/Shop.js';
 import { UpgradeSystem } from '../systems/UpgradeSystem.js';
 import { AbilitySystem } from '../systems/AbilitySystem.js';
 import { ParticleSystem } from '../systems/ParticleSystem.js';
+import { ChestSystem } from '../systems/ChestSystem.js';
+import { BaseDefense } from '../systems/BaseDefense.js';
+import { PlacementSystem } from '../systems/PlacementSystem.js';
+import { UpgradeTree } from '../systems/UpgradeTree.js';
+import { TreeRenderer } from '../systems/TreeRenderer.js';
+import { STRUCTURES } from '../data/structures.js';
 import { ScreenShake } from '../utils/ScreenShake.js';
 import { DamageNumbers } from '../utils/DamageNumbers.js';
 import { ABILITIES } from '../data/abilities.js';
@@ -28,7 +34,7 @@ export class Game {
 
         this.input = new Input(canvas);
         this.camera = new Camera(0, 0);
-        this.player = new Player(0, 200);
+        this.player = new Player(0, 0);
         this.base = new Base(0, 0);
         this.projectiles = [];
         this.fragments = [];
@@ -41,6 +47,11 @@ export class Game {
         this.shop = new Shop();
         this.upgradeSystem = new UpgradeSystem();
         this.abilitySystem = new AbilitySystem();
+        this.chestSystem = new ChestSystem();
+        this.baseDefense = new BaseDefense();
+        this.placementSystem = new PlacementSystem();
+        this.upgradeTree = new UpgradeTree();
+        this.treeRenderer = null;
 
         this.gridCanvas = null;
         this.gridCtx = null;
@@ -55,6 +66,7 @@ export class Game {
         this._prevFragments = -1;
         this._prevCoins = -1;
         this._prevWaveText = '';
+        this._prevLevelText = '';
 
         this.hpFill = document.querySelector('.hp-fill');
         this.hpText = document.getElementById('hp-text');
@@ -63,6 +75,8 @@ export class Game {
         this.upgradeBtn = document.getElementById('upgrade-btn');
         this.fragmentsCount = document.getElementById('fragments-count');
         this.waveInfo = document.getElementById('wave-info');
+        this.waveLevel = document.getElementById('wave-level');
+        this.waveEnemies = document.getElementById('wave-enemies');
         this.coinsCount = document.getElementById('coins-count');
 
         this.bossHpContainer = document.getElementById('boss-hp-container');
@@ -86,15 +100,29 @@ export class Game {
 
         this.pausePanel = document.getElementById('pause-panel');
 
+        this.treePanel = document.getElementById('tree-panel');
+        this.treeViewport = document.getElementById('tree-viewport');
+        this.treeCoinsCount = document.getElementById('tree-coins-count');
+        this.treeClose = document.getElementById('tree-close');
+
         this.shopItems = document.querySelectorAll('.shop-item');
         this.shopItems.forEach(item => {
             item.addEventListener('click', () => this.handleShopAction(item.dataset.action));
         });
 
         this.shopClose.addEventListener('click', () => this.toggleShop());
-        this.upgradeBtn.addEventListener('click', () => this.showUpgrades());
+        this.treeClose.addEventListener('click', () => this.toggleTree());
+        this.upgradeBtn.addEventListener('click', () => this.toggleTree());
         this.abilitySlot.addEventListener('click', () => this.useAbility());
         this.gameoverRestart.addEventListener('click', () => this.restart());
+
+        this.chestRewardPopup = document.getElementById('chest-reward-popup');
+        this.chestRewardRarity = document.getElementById('chest-reward-rarity');
+        this.chestRewardIcon = document.getElementById('chest-reward-icon');
+        this.chestRewardName = document.getElementById('chest-reward-name');
+        this.chestRewardDesc = document.getElementById('chest-reward-desc');
+        this.chestRewardClose = document.getElementById('chest-reward-close');
+        this.chestRewardClose.addEventListener('click', () => this.closeChestReward());
 
         document.getElementById('pause-resume').addEventListener('click', () => this.togglePause());
         document.getElementById('pause-restart').addEventListener('click', () => this.restart());
@@ -102,7 +130,9 @@ export class Game {
         window.addEventListener('keydown', (e) => {
             if (this.gameOver) return;
             if (e.key === 'Escape') {
-                if (this.shop.isOpen) {
+                if (this.upgradeTree.isOpen) {
+                    this.toggleTree();
+                } else if (this.shop.isOpen) {
                     this.toggleShop();
                 } else if (this.upgradeSystem.isShowingUpgrades) {
                     this.closeUpgrades();
@@ -111,15 +141,16 @@ export class Game {
                 }
             }
             if (e.key === 'b' || e.key === 'B') {
-                if (!this.paused && !this.upgradeSystem.isShowingUpgrades) this.toggleShop();
+                if (!this.paused) this.toggleShop();
             }
             if (e.key === 'e' || e.key === 'E') {
-                if (this.upgradeSystem.xp >= this.upgradeSystem.xpToNext && !this.upgradeSystem.isShowingUpgrades) {
-                    this.showUpgrades();
-                }
+                if (!this.paused) this.toggleTree();
             }
             if (e.key === 'q' || e.key === 'Q') {
                 this.useAbility();
+            }
+            if (e.key === 't' || e.key === 'T') {
+                if (!this.paused) this.toggleTree();
             }
         });
 
@@ -134,7 +165,7 @@ export class Game {
         this.damageFlash = 0;
         this.baseFlash = 0;
         this.levelUpFlash = 0;
-        this.player = new Player(0, 200);
+        this.player = new Player(0, 0);
         this.base = new Base(0, 0);
         this.projectiles = [];
         this.fragments = [];
@@ -143,7 +174,13 @@ export class Game {
         this.fragmentCount = 0;
         this.upgradeSystem = new UpgradeSystem();
         this.abilitySystem = new AbilitySystem();
-        this.abilitySlot.classList.add('hidden');
+        this.upgradeTree = new UpgradeTree();
+        if (this.treeRenderer) {
+            this.treeRenderer.destroy();
+            this.treeRenderer = null;
+        }
+        this.abilitySlot.classList.remove('unlocked');
+        document.getElementById('ability-icon').textContent = '';
         this.gameoverPanel.classList.add('hidden');
         this.pausePanel.classList.add('hidden');
         this._prevHp = -1;
@@ -152,10 +189,11 @@ export class Game {
         this._prevFragments = -1;
         this._prevCoins = -1;
         this._prevWaveText = '';
+        this._prevLevelText = '';
     }
 
     togglePause() {
-        if (this.gameOver || this.shop.isOpen || this.upgradeSystem.isShowingUpgrades) return;
+        if (this.gameOver || this.shop.isOpen || this.upgradeSystem.isShowingUpgrades || this.upgradeTree.isOpen) return;
         this.paused = !this.paused;
         if (this.paused) {
             this.pausePanel.classList.remove('hidden');
@@ -165,7 +203,7 @@ export class Game {
     }
 
     useAbility() {
-        if (this.shop.isOpen || this.upgradeSystem.isShowingUpgrades || this.gameOver || this.paused) return;
+        if (this.shop.isOpen || this.upgradeSystem.isShowingUpgrades || this.upgradeTree.isOpen || this.gameOver || this.paused) return;
 
         const result = this.abilitySystem.use('explosion', this.player.x, this.player.y, this.waveManager.enemies);
         if (result) {
@@ -197,6 +235,52 @@ export class Game {
         }
     }
 
+    toggleTree() {
+        if (this.paused) return;
+        this.upgradeTree.isOpen = !this.upgradeTree.isOpen;
+        if (this.upgradeTree.isOpen) {
+            this.treePanel.classList.remove('hidden');
+            this.treeCoinsCount.textContent = this.shop.coins;
+
+            if (!this.treeRenderer) {
+                this.treeRenderer = new TreeRenderer(this.treeViewport, this.upgradeTree, this.shop);
+                this.treeRenderer.onUnlock = (nodeId) => this.unlockTreeNode(nodeId);
+            }
+            this.treeRenderer.renderAll();
+        } else {
+            this.treePanel.classList.add('hidden');
+            if (this.treeRenderer) this.treeRenderer.hideTooltip();
+        }
+    }
+
+    unlockTreeNode(nodeId) {
+        const result = this.upgradeTree.unlock(nodeId, this.shop);
+        if (!result) return;
+
+        this.treeRenderer.updateNodeState(nodeId);
+        this.treeRenderer.revealChildren(nodeId, result.revealed);
+        this.treeRenderer.hideTooltip();
+        this.applyTreeEffects();
+        this.treeCoinsCount.textContent = this.shop.coins;
+    }
+
+    applyTreeEffects() {
+        const effects = this.upgradeTree.getUnlockedEffects();
+        for (const effect of effects) {
+            const { stat, percent, flat } = effect;
+            if (stat === 'heal') {
+                this.player.hp = Math.min(this.player.hp + flat, this.player.maxHp);
+            } else if (percent) {
+                this.player[stat] = this.player[stat] * (1 + percent);
+            } else if (flat) {
+                this.player[stat] += flat;
+                if (stat === 'maxHp') {
+                    this.player.hp += flat;
+                }
+            }
+        }
+    }
+
     updateShopItems() {
         const explosionItem = document.querySelector('[data-action="buy-explosion"]');
         if (this.abilitySystem.unlocked.includes('explosion')) {
@@ -222,9 +306,47 @@ export class Game {
             if (this.shop.canAfford(50) && !this.abilitySystem.unlocked.includes('explosion')) {
                 this.shop.spend(50);
                 this.abilitySystem.unlock('explosion');
-                this.abilitySlot.classList.remove('hidden');
+                this.abilitySlot.classList.add('unlocked');
+                document.getElementById('ability-icon').textContent = '💥';
                 this.updateShopUI();
                 this.updateShopItems();
+            }
+        } else if (action === 'open-chest') {
+            if (this.chestSystem.canOpen(this.shop.coins)) {
+                this.shop.spend(this.chestSystem.chestCost);
+                const reward = this.chestSystem.openChest();
+                if (reward) {
+                    this.showChestReward(reward);
+                    this.updateShopUI();
+                }
+            }
+        } else if (action.startsWith('buy-')) {
+            const type = action.replace('buy-', '');
+            const config = STRUCTURES[type];
+            if (config) {
+                const count = this.baseDefense.getStructureCount(type);
+                const level = Math.min(count, config.levels.length - 1);
+                const cost = config.levels[level].cost;
+                if (this.shop.canAfford(cost)) {
+                    this.shop.spend(cost);
+                    this.placementSystem.start(type, level);
+                    this.toggleShop();
+                    this.updateShopUI();
+                }
+            }
+        } else if (action === 'repair-walls') {
+            const cost = 5;
+            if (this.shop.canAfford(cost) && this.baseDefense.hasDamagedWalls()) {
+                this.shop.spend(cost);
+                this.baseDefense.repairAllWalls();
+                this.updateShopUI();
+            }
+        } else if (action === 'refuel-generator') {
+            const cost = 3;
+            if (this.fragmentCount >= cost && this.baseDefense.hasInactiveGenerators()) {
+                this.fragmentCount -= cost;
+                this.baseDefense.refuelAllGenerators();
+                this.updateShopUI();
             }
         }
     }
@@ -232,6 +354,108 @@ export class Game {
     updateShopUI() {
         this.shopCoinsCount.textContent = this.shop.coins;
         this.coinsCount.textContent = this.shop.coins;
+
+        const chestItem = document.querySelector('[data-action="open-chest"]');
+        if (this.chestSystem.getChestCount() === 0) {
+            chestItem.classList.add('disabled');
+            document.getElementById('chest-price').textContent = 'No chests';
+        } else if (!this.shop.canAfford(this.chestSystem.chestCost)) {
+            chestItem.classList.add('disabled');
+            document.getElementById('chest-price').textContent = this.chestSystem.chestCost + ' coins';
+        } else {
+            chestItem.classList.remove('disabled');
+            document.getElementById('chest-price').textContent = this.chestSystem.chestCost + ' coins';
+        }
+
+        this.updateStructureShopItem('turret');
+        this.updateStructureShopItem('wall');
+        this.updateStructureShopItem('shield');
+        this.updateStructureShopItem('generator');
+
+        const repairItem = document.querySelector('[data-action="repair-walls"]');
+        const repairPriceEl = document.getElementById('repair-price');
+        if (!this.baseDefense.hasDamagedWalls()) {
+            repairItem.classList.add('disabled');
+            repairPriceEl.textContent = 'No walls';
+        } else if (!this.shop.canAfford(5)) {
+            repairItem.classList.add('disabled');
+            repairPriceEl.textContent = '5 coins';
+        } else {
+            repairItem.classList.remove('disabled');
+            repairPriceEl.textContent = '5 coins';
+        }
+
+        const refuelItem = document.querySelector('[data-action="refuel-generator"]');
+        const refuelPriceEl = document.getElementById('refuel-price');
+        if (!this.baseDefense.hasInactiveGenerators()) {
+            refuelItem.classList.add('disabled');
+            refuelPriceEl.textContent = 'All active';
+        } else if (this.fragmentCount < 3) {
+            refuelItem.classList.add('disabled');
+            refuelPriceEl.textContent = '3 fragments';
+        } else {
+            refuelItem.classList.remove('disabled');
+            refuelPriceEl.textContent = '3 fragments';
+        }
+    }
+
+    updateStructureShopItem(type) {
+        const config = STRUCTURES[type];
+        const item = document.querySelector(`[data-action="buy-${type}"]`);
+        const priceEl = document.getElementById(`${type}-price`);
+        const count = this.baseDefense.getStructureCount(type);
+        const level = Math.min(count, config.levels.length - 1);
+        const cost = config.levels[level].cost;
+
+        priceEl.textContent = cost + ' coins';
+        if (level > 0) {
+            priceEl.textContent += ' (Lv.' + (level + 1) + ')';
+        }
+
+        if (!this.shop.canAfford(cost)) {
+            item.classList.add('disabled');
+        } else {
+            item.classList.remove('disabled');
+        }
+    }
+
+    showChestReward(reward) {
+        this.pendingChestReward = reward;
+        this.chestRewardRarity.textContent = reward.rarity;
+        this.chestRewardRarity.style.color = reward.rarity === 'EPIC' ? '#ffd54f' : reward.rarity === 'RARE' ? '#4fc3f7' : '#aaa';
+        this.chestRewardIcon.textContent = reward.icon;
+        this.chestRewardName.textContent = reward.name;
+        this.chestRewardDesc.textContent = reward.description;
+        this.chestRewardPopup.classList.remove('hidden');
+    }
+
+    closeChestReward() {
+        if (this.pendingChestReward) {
+            this.applyChestReward(this.pendingChestReward);
+            this.pendingChestReward = null;
+        }
+        this.chestRewardPopup.classList.add('hidden');
+    }
+
+    applyChestReward(reward) {
+        const { stat, percent, flat } = reward.effect;
+        if (stat === 'heal') {
+            this.player.hp = Math.min(this.player.hp + flat, this.player.maxHp);
+        } else if (stat === 'multishot') {
+            this.player.multishot = (this.player.multishot || 0) + flat;
+        } else if (stat === 'ricochet') {
+            this.player.ricochet = (this.player.ricochet || 0) + flat;
+        } else if (stat === 'critChance') {
+            this.player.critChance = (this.player.critChance || 0) + percent;
+        } else if (stat === 'chainLightning') {
+            this.player.chainLightning = (this.player.chainLightning || 0) + flat;
+        } else if (stat === 'tempShield') {
+            this.player.tempShieldDuration = flat;
+        } else if (percent) {
+            this.player[stat] = this.player[stat] * (1 + percent);
+        } else if (flat) {
+            this.player[stat] += flat;
+        }
     }
 
     showUpgrades() {
@@ -328,7 +552,7 @@ export class Game {
 
     update() {
         if (this.gameOver || this.paused) return;
-        if (this.shop.isOpen || this.upgradeSystem.isShowingUpgrades) return;
+        if (this.shop.isOpen || this.upgradeSystem.isShowingUpgrades || this.upgradeTree.isOpen) return;
 
         this.player.update(this.deltaTime, this.input, this.camera);
         this.camera.follow(this.player);
@@ -336,6 +560,34 @@ export class Game {
         this.abilitySystem.update(this.deltaTime);
         this.screenShake.update(this.deltaTime);
         this.damageNumbers.update(this.deltaTime);
+
+        if (this.placementSystem.active) {
+            this.placementSystem.update(this.input.mouse.x, this.input.mouse.y, this.camera, this.base.x, this.base.y, this.baseDefense);
+
+            if (this.input.keys['r']) {
+                this.placementSystem.toggleRotation();
+                this.input.keys['r'] = false;
+            }
+
+            if (this.input.consumeClick()) {
+                if (this.placementSystem.isValid) {
+                    this.baseDefense.createStructure(
+                        this.placementSystem.structureType,
+                        this.placementSystem.x,
+                        this.placementSystem.y,
+                        this.placementSystem.level,
+                        this.placementSystem.rotation
+                    );
+                }
+                this.placementSystem.cancel();
+                return;
+            }
+
+            if (this.input.keys['escape']) {
+                this.placementSystem.cancel();
+                return;
+            }
+        }
 
         if (this.damageFlash > 0) this.damageFlash -= this.deltaTime;
         if (this.baseFlash > 0) this.baseFlash -= this.deltaTime;
@@ -347,8 +599,18 @@ export class Game {
         }
 
         for (let i = this.projectiles.length - 1; i >= 0; i--) {
-            this.projectiles[i].update(this.deltaTime);
-            if (!this.projectiles[i].alive) {
+            const p = this.projectiles[i];
+            if (p.update) {
+                p.update(this.deltaTime);
+            } else {
+                p.x += p.vx * this.deltaTime;
+                p.y += p.vy * this.deltaTime;
+                p.distanceTraveled = (p.distanceTraveled || 0) + Math.sqrt(p.vx * p.vx + p.vy * p.vy) * this.deltaTime;
+                if (p.distanceTraveled >= (p.maxDistance || 800)) {
+                    p.alive = false;
+                }
+            }
+            if (!p.alive) {
                 this.projectiles[i] = this.projectiles[this.projectiles.length - 1];
                 this.projectiles.pop();
             }
@@ -358,12 +620,51 @@ export class Game {
             this.deltaTime,
             this.camera,
             this.base.x, this.base.y,
-            this.player.x, this.player.y
+            this.player.x, this.player.y,
+            this.base.collisionRadius
         );
 
+        const enemies = this.waveManager.enemies;
+        for (let i = 0; i < enemies.length; i++) {
+            for (let j = i + 1; j < enemies.length; j++) {
+                const a = enemies[i];
+                const b = enemies[j];
+                if (!a.alive || !b.alive) continue;
+                const dx = b.x - a.x;
+                const dy = b.y - a.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                const minDist = a.collisionRadius + b.collisionRadius;
+                if (dist < minDist && dist > 0) {
+                    const overlap = (minDist - dist) * 0.5;
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+                    a.x -= nx * overlap;
+                    a.y -= ny * overlap;
+                    b.x += nx * overlap;
+                    b.y += ny * overlap;
+                }
+            }
+        }
+
+        const structureCoins = this.baseDefense.update(this.deltaTime, this.waveManager.enemies, this.projectiles, this.waveManager.enemyProjectiles);
+        if (structureCoins > 0) {
+            this.shop.coins += structureCoins;
+        }
+
         for (const enemy of this.waveManager.enemies) {
-            for (const p of this.projectiles) {
-                if (p.alive && enemy.alive && p.isCollidingWith(enemy)) {
+            for (let i = this.projectiles.length - 1; i >= 0; i--) {
+                const p = this.projectiles[i];
+                if (!p.alive || !enemy.alive) continue;
+                let hit = false;
+                if (p.isCollidingWith) {
+                    hit = p.isCollidingWith(enemy);
+                } else {
+                    const dx = p.x - enemy.x;
+                    const dy = p.y - enemy.y;
+                    const rSum = (p.radius || 3) + enemy.collisionRadius;
+                    hit = dx * dx + dy * dy < rSum * rSum;
+                }
+                if (hit) {
                     enemy.takeDamage(p.damage);
                     p.alive = false;
                     this.particles.emit(enemy.x, enemy.y, enemy.color, 4);
@@ -372,6 +673,8 @@ export class Game {
                 }
             }
         }
+
+        this.projectiles = this.projectiles.filter(p => p.alive);
 
         for (let i = this.waveManager.enemies.length - 1; i >= 0; i--) {
             const enemy = this.waveManager.enemies[i];
@@ -382,12 +685,21 @@ export class Game {
                 this.particles.emit(enemy.x, enemy.y, enemy.color, 16);
                 this.particles.emit(enemy.x, enemy.y, '#fff', 6);
                 this.screenShake.trigger(3, 0.15);
+
+                if (enemy.isBrilliant) {
+                    this.chestSystem.spawnChest(enemy.x, enemy.y);
+                    this.particles.emit(enemy.x, enemy.y, '#ffd54f', 20);
+                }
             }
         }
 
         for (const enemy of this.waveManager.enemies) {
             if (enemy.alive && enemy.isCollidingWith(this.base) && enemy.canDamage()) {
-                this.base.takeDamage(enemy.damage);
+                let damage = enemy.damage;
+                damage = this.baseDefense.absorbDamageForBase(damage);
+                if (damage > 0) {
+                    this.base.takeDamage(damage);
+                }
                 enemy.applyDamageCooldown();
                 this.baseFlash = 0.2;
                 this.screenShake.trigger(5, 0.2);
@@ -424,7 +736,11 @@ export class Game {
             const dy = p.y - this.base.y;
             const rSum = p.radius + this.base.collisionRadius;
             if (dx * dx + dy * dy < rSum * rSum) {
-                this.base.takeDamage(p.damage);
+                let damage = p.damage;
+                damage = this.baseDefense.absorbDamageForBase(damage);
+                if (damage > 0) {
+                    this.base.takeDamage(damage);
+                }
                 p.alive = false;
                 this.baseFlash = 0.2;
                 this.screenShake.trigger(4, 0.2);
@@ -446,6 +762,8 @@ export class Game {
                 this.fragments.pop();
             }
         }
+
+        this.chestSystem.update(this.deltaTime);
 
         for (let i = this.explosions.length - 1; i >= 0; i--) {
             const exp = this.explosions[i];
@@ -496,7 +814,11 @@ export class Game {
             frag.render(this.ctx);
         }
 
+        this.chestSystem.render(this.ctx);
+
         this.base.render(this.ctx, this.camera, this.player.x, this.player.y, this.input.mouse.x, this.input.mouse.y);
+
+        this.baseDefense.render(this.ctx);
 
         if (this.baseFlash > 0) {
             this.ctx.globalAlpha = this.baseFlash * 0.6;
@@ -548,6 +870,10 @@ export class Game {
 
         this.drawVignette();
 
+        if (this.placementSystem.active) {
+            this.placementSystem.render(this.ctx);
+        }
+
         if (this.damageFlash > 0) {
             this.ctx.globalAlpha = this.damageFlash * 0.4;
             this.ctx.fillStyle = '#f44336';
@@ -564,7 +890,7 @@ export class Game {
     }
 
     drawMapBoundary() {
-        const r = 2500;
+        const r = 1750;
         this.ctx.strokeStyle = 'rgba(79, 195, 247, 0.3)';
         this.ctx.lineWidth = 3;
         this.ctx.setLineDash([20, 10]);
@@ -575,7 +901,7 @@ export class Game {
     }
 
     drawVignette() {
-        const r = 2500;
+        const r = 1750;
         const screenCenter = this.camera.worldToScreen(0, 0);
         const screenEdge = this.camera.worldToScreen(r, 0);
         const screenRadius = Math.abs(screenEdge.x - screenCenter.x);
@@ -587,9 +913,13 @@ export class Game {
             screenCenter.x, screenCenter.y, innerRadius,
             screenCenter.x, screenCenter.y, outerRadius
         );
-        gradient.addColorStop(0, 'rgba(0, 0, 0, 0)');
-        gradient.addColorStop(0.7, 'rgba(0, 0, 0, 0.3)');
-        gradient.addColorStop(1, 'rgba(0, 0, 0, 0.9)');
+        gradient.addColorStop(0, 'oklch(0 0 0 / 0)');
+        gradient.addColorStop(0.3, 'oklch(0.05 0 0 / 0.05)');
+        gradient.addColorStop(0.5, 'oklch(0.08 0 0 / 0.15)');
+        gradient.addColorStop(0.65, 'oklch(0.1 0 0 / 0.3)');
+        gradient.addColorStop(0.8, 'oklch(0.08 0 0 / 0.55)');
+        gradient.addColorStop(0.9, 'oklch(0.05 0 0 / 0.75)');
+        gradient.addColorStop(1, 'oklch(0.03 0 0 / 0.95)');
 
         this.ctx.fillStyle = gradient;
         this.ctx.fillRect(0, 0, this.width, this.height);
@@ -643,29 +973,35 @@ export class Game {
         const config = this.waveManager.getLevelConfig();
         const boss = this.waveManager.enemies.find(e => e.config.name.includes('BOSS'));
 
+        const levelText = 'LEVEL ' + (this.waveManager.currentLevel + 1);
+        if (this._prevLevelText !== levelText) {
+            this.waveLevel.textContent = levelText;
+            this._prevLevelText = levelText;
+        }
+
         if (config.isBoss && boss) {
             this.bossHpContainer.classList.remove('hidden');
             this.bossName.textContent = boss.config.name;
             this.bossHpFill.style.width = (boss.hp / boss.maxHp * 100) + '%';
             if (this._prevWaveText !== 'boss') {
-                this.waveInfo.textContent = '';
+                this.waveEnemies.textContent = 'BOSS FIGHT';
                 this._prevWaveText = 'boss';
             }
         } else {
             this.bossHpContainer.classList.add('hidden');
-            let waveText;
+            let enemyText;
             if (config.isBoss) {
-                waveText = '';
+                enemyText = '';
             } else if (this.waveManager.betweenLevels) {
                 const countdown = Math.ceil(this.waveManager.betweenLevelsDuration - this.waveManager.betweenLevelsTimer);
-                waveText = 'NEXT WAVE IN ' + countdown;
+                enemyText = 'NEXT WAVE IN ' + countdown;
             } else {
                 const killed = this.waveManager.enemiesSpawned - this.waveManager.enemies.length;
-                waveText = 'ENEMIES: ' + Math.max(killed, 0) + ' / ' + config.enemyCount;
+                enemyText = 'ENEMIES: ' + Math.max(killed, 0) + ' / ' + config.enemyCount;
             }
-            if (this._prevWaveText !== waveText) {
-                this.waveInfo.textContent = waveText;
-                this._prevWaveText = waveText;
+            if (this._prevWaveText !== enemyText) {
+                this.waveEnemies.textContent = enemyText;
+                this._prevWaveText = enemyText;
             }
         }
     }

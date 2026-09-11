@@ -21,21 +21,29 @@ export class Enemy extends Entity {
         this.projectileSpeed = config.projectileSpeed || 0;
         this.preferredDistance = config.preferredDistance || 0;
         this.damageCooldown = 0;
+        this.isBrilliant = false;
+        this.brilliantTimer = 0;
     }
 
-    update(deltaTime, targetX, targetY) {
+    update(deltaTime, targetX, targetY, targetRadius = 0) {
         const dx = targetX - this.x;
         const dy = targetY - this.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
+        const minDist = this.collisionRadius + targetRadius;
 
-        if (this.attackType === 'ranged' && dist < this.preferredDistance) {
-            if (dist > 0) {
-                this.vx = -(dx / dist) * this.speed;
-                this.vy = -(dy / dist) * this.speed;
+        if (dist > minDist) {
+            if (this.attackType === 'ranged' && dist < this.preferredDistance) {
+                if (dist > 0) {
+                    this.vx = -(dx / dist) * this.speed;
+                    this.vy = -(dy / dist) * this.speed;
+                }
+            } else if (dist > 0) {
+                this.vx = (dx / dist) * this.speed;
+                this.vy = (dy / dist) * this.speed;
             }
-        } else if (dist > 0) {
-            this.vx = (dx / dist) * this.speed;
-            this.vy = (dy / dist) * this.speed;
+        } else {
+            this.vx = 0;
+            this.vy = 0;
         }
 
         if (this.damageCooldown > 0) {
@@ -77,6 +85,12 @@ export class Enemy extends Entity {
         ctx.save();
         ctx.translate(this.x, this.y);
 
+        if (this.isBrilliant) {
+            this.brilliantTimer += 0.05;
+            ctx.shadowColor = '#ffd54f';
+            ctx.shadowBlur = 12 + Math.sin(this.brilliantTimer) * 6;
+        }
+
         if (this.config.shape === 'star') {
             ShapeRenderer.drawStar(ctx, 0, 0, s, s * 0.5, this.config.points);
         } else if (this.config.shape === 'diamond') {
@@ -91,6 +105,7 @@ export class Enemy extends Entity {
 
         ShapeRenderer.fillAndStroke(ctx, this.color, this.strokeColor);
 
+        ctx.shadowBlur = 0;
         ctx.restore();
 
         if (this.hp < this.maxHp) {

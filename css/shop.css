@@ -1,0 +1,84 @@
+#shop-panel {
+    pointer-events: all;
+    background: #1a1a2e;
+    border: 2px solid #4fc3f7;
+    border-radius: 12px;
+    padding: 24px;
+    min-width: 300px;
+    text-align: center;
+}
+
+#shop-panel h2 {
+    color: #4fc3f7;
+    margin-bottom: 16px;
+    font-size: 20px;
+    letter-spacing: 3px;
+}
+
+#shop-coins {
+    color: #ffd54f;
+    font-size: 16px;
+    margin-bottom: 16px;
+}
+
+#shop-items {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.shop-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #12121a;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: #ccc;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.shop-item:hover {
+    background: #2a2a4e;
+}
+
+.shop-item.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.shop-price {
+    color: #4caf50;
+    font-weight: bold;
+}
+
+.shop-divider {
+    color: #555;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-align: center;
+    padding: 6px 0;
+    border-top: 1px solid #333;
+    margin-top: 4px;
+}
+
+#shop-close {
+    background: #f44336;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: background 0.2s;
+}
+
+#shop-close:hover {
+    background: #d32f2f;
+}

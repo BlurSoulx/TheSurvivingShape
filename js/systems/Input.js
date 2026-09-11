@@ -15,7 +15,7 @@ export class Input {
 
         window.addEventListener('keydown', this._onKeyDown);
         window.addEventListener('keyup', this._onKeyUp);
-        canvas.addEventListener('mousemove', this._onMouseMove);
+        window.addEventListener('mousemove', this._onMouseMove);
         canvas.addEventListener('mousedown', this._onMouseDown);
         canvas.addEventListener('mouseup', this._onMouseUp);
     }

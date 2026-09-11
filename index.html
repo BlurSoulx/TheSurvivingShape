@@ -14,7 +14,11 @@
         
         <div id="hud">
             <div id="hud-top">
-                <div id="wave-info">ENEMIES: 0 / 0</div>
+                <div id="wave-info">
+                    <span id="wave-level">LEVEL 1</span>
+                    <span id="wave-dot">•</span>
+                    <span id="wave-enemies">ENEMIES: 0 / 0</span>
+                </div>
             </div>
             <div id="boss-hp-container" class="hidden">
                 <div id="boss-name">BOSS</div>
@@ -22,36 +26,40 @@
                     <div id="boss-hp-fill"></div>
                 </div>
             </div>
-            <div id="hud-bottom-left">
-                <div id="hp-circle">
-                    <svg viewBox="0 0 100 100">
-                        <circle class="hp-bg" cx="50" cy="50" r="45"/>
-                        <circle class="hp-fill" cx="50" cy="50" r="45"/>
-                    </svg>
-                    <span id="hp-text">100</span>
-                </div>
-                <div id="xp-circle">
-                    <svg viewBox="0 0 100 100">
-                        <circle class="xp-bg" cx="50" cy="50" r="45"/>
-                        <circle class="xp-fill" cx="50" cy="50" r="45"/>
-                    </svg>
-                    <span id="xp-level">1</span>
-                </div>
-                <div id="ability-slot" class="hidden">
-                    <div id="ability-icon">💥</div>
-                    <div id="ability-cooldown"></div>
-                    <span id="ability-key">Q</span>
-                </div>
-                <button id="upgrade-btn" class="hidden">UPGRADES</button>
-            </div>
             <div id="hud-bottom">
-                <div id="fragments-container">
-                    <span id="fragments-icon">◆</span>
-                    <span id="fragments-count">0</span>
+                <div id="hud-bottom-left">
+                    <div id="hp-circle">
+                        <svg viewBox="0 0 100 100">
+                            <circle class="hp-bg" cx="50" cy="50" r="45"/>
+                            <circle class="hp-fill" cx="50" cy="50" r="45"/>
+                        </svg>
+                        <span id="hp-text">100</span>
+                    </div>
+                    <div id="xp-circle">
+                        <svg viewBox="0 0 100 100">
+                            <circle class="xp-bg" cx="50" cy="50" r="45"/>
+                            <circle class="xp-fill" cx="50" cy="50" r="45"/>
+                        </svg>
+                        <span id="xp-level">1</span>
+                    </div>
+                    <button id="upgrade-btn" class="hidden">UPGRADES</button>
                 </div>
-                <div id="coins-container">
-                    <span id="coins-icon">●</span>
-                    <span id="coins-count">0</span>
+                <div id="hud-bottom-center">
+                    <div id="ability-slot">
+                        <div id="ability-icon"></div>
+                        <div id="ability-cooldown"></div>
+                        <span id="ability-key">Q</span>
+                    </div>
+                </div>
+                <div id="hud-bottom-right">
+                    <div id="fragments-container">
+                        <span id="fragments-icon">◇</span>
+                        <span id="fragments-count">0</span>
+                    </div>
+                    <div id="coins-container">
+                        <span id="coins-icon">●</span>
+                        <span id="coins-count">0</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -69,12 +77,51 @@
                         <span>Sell Triangle Fragments (◆)</span>
                         <span class="shop-price">+3 coins each</span>
                     </div>
+                    <div class="shop-item" data-action="open-chest">
+                        <span>Open Chest 📦</span>
+                        <span class="shop-price" id="chest-price">20 coins</span>
+                    </div>
+                    <div class="shop-divider">— Structures —</div>
+                    <div class="shop-item" data-action="buy-turret">
+                        <span>🔫 Turret</span>
+                        <span class="shop-price" id="turret-price">25 coins</span>
+                    </div>
+                    <div class="shop-item" data-action="buy-wall">
+                        <span>🧱 Wall</span>
+                        <span class="shop-price" id="wall-price">15 coins</span>
+                    </div>
+                    <div class="shop-item" data-action="buy-shield">
+                        <span>🛡️ Base Shield</span>
+                        <span class="shop-price" id="shield-price">35 coins</span>
+                    </div>
+                    <div class="shop-item" data-action="buy-generator">
+                        <span>⚡ Coin Generator</span>
+                        <span class="shop-price" id="generator-price">30 coins</span>
+                    </div>
+                    <div class="shop-divider">— Maintenance —</div>
+                    <div class="shop-item" data-action="repair-walls">
+                        <span>🔧 Repair Walls</span>
+                        <span class="shop-price" id="repair-price">5 coins</span>
+                    </div>
+                    <div class="shop-item" data-action="refuel-generator">
+                        <span>⛽ Refuel Generator</span>
+                        <span class="shop-price" id="refuel-price">3 fragments</span>
+                    </div>
                     <div class="shop-item" data-action="buy-explosion">
                         <span>Buy Explosion Ability</span>
                         <span class="shop-price">50 coins</span>
                     </div>
                 </div>
                 <button id="shop-close">CLOSE [ESC]</button>
+            </div>
+            <div id="chest-reward-popup" class="hidden">
+                <div id="chest-reward-inner">
+                    <div id="chest-reward-rarity">COMMON</div>
+                    <div id="chest-reward-icon"></div>
+                    <div id="chest-reward-name"></div>
+                    <div id="chest-reward-desc"></div>
+                    <button id="chest-reward-close">OK</button>
+                </div>
             </div>
             <div id="upgrade-panel" class="hidden">
                 <h2>LEVEL UP!</h2>
@@ -93,6 +140,25 @@
                 <h2>PAUSED</h2>
                 <button id="pause-resume">RESUME</button>
                 <button id="pause-restart">RESTART</button>
+            </div>
+            <div id="tree-panel" class="hidden">
+                <div id="tree-header">
+                    <h2>UPGRADE TREE</h2>
+                    <span id="tree-coins">Coins: <span id="tree-coins-count">0</span></span>
+                    <button id="tree-close">✕</button>
+                </div>
+                <div id="tree-viewport">
+                    <article id="node-card" class="hidden">
+                        <div id="node-card-banner">
+                            <span id="node-card-name"></span>
+                        </div>
+                        <div id="node-card-body">
+                            <p id="node-card-desc"></p>
+                            <div id="node-card-cost"></div>
+                            <button id="node-card-buy">UNLOCK</button>
+                        </div>
+                    </article>
+                </div>
             </div>
         </div>
     </div>
