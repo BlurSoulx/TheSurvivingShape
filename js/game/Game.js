@@ -489,6 +489,7 @@ export class Game {
         this.screenShake.apply(this.ctx);
         this.ctx.translate(-this.camera.x, -this.camera.y);
 
+        this.drawMapBoundary();
         this.drawGrid();
 
         for (const frag of this.fragments) {
@@ -545,6 +546,8 @@ export class Game {
 
         this.ctx.restore();
 
+        this.drawVignette();
+
         if (this.damageFlash > 0) {
             this.ctx.globalAlpha = this.damageFlash * 0.4;
             this.ctx.fillStyle = '#f44336';
@@ -558,6 +561,38 @@ export class Game {
             this.ctx.fillRect(0, 0, this.width, this.height);
             this.ctx.globalAlpha = 1;
         }
+    }
+
+    drawMapBoundary() {
+        const r = 2500;
+        this.ctx.strokeStyle = 'rgba(79, 195, 247, 0.3)';
+        this.ctx.lineWidth = 3;
+        this.ctx.setLineDash([20, 10]);
+        this.ctx.beginPath();
+        this.ctx.arc(0, 0, r, 0, Math.PI * 2);
+        this.ctx.stroke();
+        this.ctx.setLineDash([]);
+    }
+
+    drawVignette() {
+        const r = 2500;
+        const screenCenter = this.camera.worldToScreen(0, 0);
+        const screenEdge = this.camera.worldToScreen(r, 0);
+        const screenRadius = Math.abs(screenEdge.x - screenCenter.x);
+
+        const innerRadius = Math.max(screenRadius * 0.6, 100);
+        const outerRadius = screenRadius + 200;
+
+        const gradient = this.ctx.createRadialGradient(
+            screenCenter.x, screenCenter.y, innerRadius,
+            screenCenter.x, screenCenter.y, outerRadius
+        );
+        gradient.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        gradient.addColorStop(0.7, 'rgba(0, 0, 0, 0.3)');
+        gradient.addColorStop(1, 'rgba(0, 0, 0, 0.9)');
+
+        this.ctx.fillStyle = gradient;
+        this.ctx.fillRect(0, 0, this.width, this.height);
     }
 
     updateHud() {

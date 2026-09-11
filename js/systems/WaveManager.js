@@ -123,29 +123,11 @@ export class WaveManager {
         this.enemies.push(new Enemy(x, y, enemyConfig));
     }
 
-    getSpawnPosition(camera) {
-        const side = Math.floor(Math.random() * 4);
-        const margin = 60;
-        let x, y;
-
-        switch (side) {
-            case 0:
-                x = camera.x - margin;
-                y = camera.y + Math.random() * camera.height;
-                break;
-            case 1:
-                x = camera.x + camera.width + margin;
-                y = camera.y + Math.random() * camera.height;
-                break;
-            case 2:
-                x = camera.x + Math.random() * camera.width;
-                y = camera.y - margin;
-                break;
-            case 3:
-                x = camera.x + Math.random() * camera.width;
-                y = camera.y + camera.height + margin;
-                break;
-        }
+    getSpawnPosition(camera, mapRadius = 2500) {
+        const angle = Math.random() * Math.PI * 2;
+        const spawnDist = mapRadius - 100 + Math.random() * 80;
+        const x = Math.cos(angle) * spawnDist;
+        const y = Math.sin(angle) * spawnDist;
 
         return { x, y };
     }

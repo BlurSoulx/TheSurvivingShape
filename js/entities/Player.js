@@ -67,6 +67,16 @@ export class Player extends Entity {
         }
 
         super.update(deltaTime);
+
+        const distSq = this.x * this.x + this.y * this.y;
+        if (distSq > 0) {
+            const maxDist = 2500 - this.radius;
+            if (distSq > maxDist * maxDist) {
+                const dist = Math.sqrt(distSq);
+                this.x = (this.x / dist) * maxDist;
+                this.y = (this.y / dist) * maxDist;
+            }
+        }
     }
 
     tryShoot(input) {
