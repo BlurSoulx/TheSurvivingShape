@@ -1,0 +1,125 @@
+import { Entity } from './Entity.js';
+import { ShapeRenderer } from '../rendering/ShapeRenderer.js';
+
+export class Enemy extends Entity {
+    constructor(x, y, config) {
+        super(x, y);
+        this.config = config;
+        this.radius = config.size;
+        this.collisionRadius = config.size;
+        this.hp = config.hp;
+        this.maxHp = config.hp;
+        this.speed = config.speed;
+        this.damage = config.damage;
+        this.color = config.color;
+        this.strokeColor = config.strokeColor;
+        this.reward = config.reward;
+        this.attackType = config.attackType;
+        this.canShoot = config.canShoot || false;
+        this.shootCooldown = config.shootCooldown || 0;
+        this.shootTimer = 0;
+        this.projectileSpeed = config.projectileSpeed || 0;
+        this.preferredDistance = config.preferredDistance || 0;
+        this.damageCooldown = 0;
+    }
+
+    update(deltaTime, targetX, targetY) {
+        const dx = targetX - this.x;
+        const dy = targetY - this.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (this.attackType === 'ranged' && dist < this.preferredDistance) {
+            if (dist > 0) {
+                this.vx = -(dx / dist) * this.speed;
+                this.vy = -(dy / dist) * this.speed;
+            }
+        } else if (dist > 0) {
+            this.vx = (dx / dist) * this.speed;
+            this.vy = (dy / dist) * this.speed;
+        }
+
+        if (this.damageCooldown > 0) {
+            this.damageCooldown -= deltaTime;
+        }
+
+        if (this.canShoot) {
+            this.shootTimer += deltaTime;
+        }
+
+        super.update(deltaTime);
+    }
+
+    tryShoot(targetX, targetY) {
+        if (!this.canShoot) return null;
+        if (this.shootTimer < this.shootCooldown) return null;
+
+        const dx = targetX - this.x;
+        const dy = targetY - this.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist > 400) return null;
+
+        this.shootTimer = 0;
+        const angle = Math.atan2(dy, dx);
+
+        return {
+            x: this.x + Math.cos(angle) * (this.radius + 5),
+            y: this.y + Math.sin(angle) * (this.radius + 5),
+            angle: angle,
+            speed: this.projectileSpeed,
+            damage: Math.round(this.damage * 0.5)
+        };
+    }
+
+    render(ctx) {
+        const s = this.radius;
+
+        ctx.save();
+        ctx.translate(this.x, this.y);
+
+        if (this.config.shape === 'star') {
+            ShapeRenderer.drawStar(ctx, 0, 0, s, s * 0.5, this.config.points);
+        } else if (this.config.shape === 'diamond') {
+            ShapeRenderer.drawDiamond(ctx, 0, 0, s);
+        } else if (this.config.sides === 3) {
+            ShapeRenderer.drawPolygon(ctx, 0, 0, s, 3, -Math.PI / 2);
+        } else if (this.config.sides === 4) {
+            ShapeRenderer.drawPolygon(ctx, 0, 0, s, 4, Math.PI / 4);
+        } else {
+            ShapeRenderer.drawPolygon(ctx, 0, 0, s, this.config.sides);
+        }
+
+        ShapeRenderer.fillAndStroke(ctx, this.color, this.strokeColor);
+
+        ctx.restore();
+
+        if (this.hp < this.maxHp) {
+            const barWidth = s * 2;
+            const barHeight = 3;
+            const barX = this.x - barWidth / 2;
+            const barY = this.y - s - 8;
+
+            ctx.fillStyle = '#1a1a2e';
+            ctx.fillRect(barX, barY, barWidth, barHeight);
+
+            const hpPercent = this.hp / this.maxHp;
+            ctx.fillStyle = '#f44336';
+            ctx.fillRect(barX, barY, barWidth * hpPercent, barHeight);
+        }
+    }
+
+    takeDamage(amount) {
+        this.hp -= amount;
+        if (this.hp <= 0) {
+            this.alive = false;
+        }
+    }
+
+    canDamage() {
+        return this.damageCooldown <= 0;
+    }
+
+    applyDamageCooldown(cooldown = 0.5) {
+        this.damageCooldown = cooldown;
+    }
+}

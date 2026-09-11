@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Surviving Shape</title>
+    <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+        <div id="crosshair"></div>
+        <div id="hitmarker"></div>
+        
+        <div id="hud">
+            <div id="hud-top">
+                <div id="wave-info">ENEMIES: 0 / 0</div>
+            </div>
+            <div id="boss-hp-container" class="hidden">
+                <div id="boss-name">BOSS</div>
+                <div id="boss-hp-bar">
+                    <div id="boss-hp-fill"></div>
+                </div>
+            </div>
+            <div id="hud-bottom-left">
+                <div id="hp-circle">
+                    <svg viewBox="0 0 100 100">
+                        <circle class="hp-bg" cx="50" cy="50" r="45"/>
+                        <circle class="hp-fill" cx="50" cy="50" r="45"/>
+                    </svg>
+                    <span id="hp-text">100</span>
+                </div>
+                <div id="xp-circle">
+                    <svg viewBox="0 0 100 100">
+                        <circle class="xp-bg" cx="50" cy="50" r="45"/>
+                        <circle class="xp-fill" cx="50" cy="50" r="45"/>
+                    </svg>
+                    <span id="xp-level">1</span>
+                </div>
+                <div id="ability-slot" class="hidden">
+                    <div id="ability-icon">💥</div>
+                    <div id="ability-cooldown"></div>
+                    <span id="ability-key">Q</span>
+                </div>
+                <button id="upgrade-btn" class="hidden">UPGRADES</button>
+            </div>
+            <div id="hud-bottom">
+                <div id="fragments-container">
+                    <span id="fragments-icon">◆</span>
+                    <span id="fragments-count">0</span>
+                </div>
+                <div id="coins-container">
+                    <span id="coins-icon">●</span>
+                    <span id="coins-count">0</span>
+                </div>
+            </div>
+        </div>
+        
+        <div id="menus">
+            <div id="shop-panel" class="hidden">
+                <h2>SHOP</h2>
+                <div id="shop-coins">Coins: <span id="shop-coins-count">0</span></div>
+                <div id="shop-items">
+                    <div class="shop-item" data-action="sell-square">
+                        <span>Sell Square Fragments (◆)</span>
+                        <span class="shop-price">+2 coins each</span>
+                    </div>
+                    <div class="shop-item" data-action="sell-triangle">
+                        <span>Sell Triangle Fragments (◆)</span>
+                        <span class="shop-price">+3 coins each</span>
+                    </div>
+                    <div class="shop-item" data-action="buy-explosion">
+                        <span>Buy Explosion Ability</span>
+                        <span class="shop-price">50 coins</span>
+                    </div>
+                </div>
+                <button id="shop-close">CLOSE [ESC]</button>
+            </div>
+            <div id="upgrade-panel" class="hidden">
+                <h2>LEVEL UP!</h2>
+                <div id="upgrade-subtitle">Choose an upgrade</div>
+                <div id="upgrade-options"></div>
+            </div>
+            <div id="gameover-panel" class="hidden">
+                <h2>GAME OVER</h2>
+                <div id="gameover-stats">
+                    <div>Level Reached: <span id="gameover-level">1</span></div>
+                    <div>Enemies Killed: <span id="gameover-kills">0</span></div>
+                </div>
+                <button id="gameover-restart">RESTART</button>
+            </div>
+            <div id="pause-panel" class="hidden">
+                <h2>PAUSED</h2>
+                <button id="pause-resume">RESUME</button>
+                <button id="pause-restart">RESTART</button>
+            </div>
+        </div>
+    </div>
+    
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
