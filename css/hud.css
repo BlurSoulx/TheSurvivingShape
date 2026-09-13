@@ -29,6 +29,12 @@
     gap: 10px;
 }
 
+#wave-timer {
+    color: #ffd54f;
+    font-size: 18px;
+    font-weight: 900;
+}
+
 #wave-level {
     color: #ffd54f;
 }
@@ -136,7 +142,7 @@
 
 #xp-circle .xp-fill {
     fill: none;
-    stroke: #ffd54f;
+    stroke: #4caf50;
     stroke-width: 6;
     stroke-linecap: round;
     stroke-dasharray: 283;
@@ -165,7 +171,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    cursor: pointer;
+    cursor: none;
     pointer-events: all;
     opacity: 0.5;
     transition: opacity 0.3s, border-color 0.3s;
@@ -211,7 +217,7 @@
     padding: 8px 14px;
     font-size: 12px;
     font-weight: bold;
-    cursor: pointer;
+    cursor: none;
     letter-spacing: 1px;
     animation: pulse 1s infinite;
 }

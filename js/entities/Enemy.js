@@ -23,6 +23,11 @@ export class Enemy extends Entity {
         this.damageCooldown = 0;
         this.isBrilliant = false;
         this.brilliantTimer = 0;
+        this.burnDamage = 0;
+        this.burnDuration = 0;
+        this.burnTimer = 0;
+        this.burnTickTimer = 0;
+        this.chainHit = false;
     }
 
     update(deltaTime, targetX, targetY, targetRadius = 0) {
@@ -48,6 +53,19 @@ export class Enemy extends Entity {
 
         if (this.damageCooldown > 0) {
             this.damageCooldown -= deltaTime;
+        }
+
+        if (this.burnDuration > 0) {
+            this.burnTimer += deltaTime;
+            this.burnTickTimer += deltaTime;
+            if (this.burnTickTimer >= 1.0) {
+                this.takeDamage(this.burnDamage);
+                this.burnTickTimer -= 1.0;
+            }
+            if (this.burnTimer >= this.burnDuration) {
+                this.burnDuration = 0;
+                this.burnDamage = 0;
+            }
         }
 
         if (this.canShoot) {

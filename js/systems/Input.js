@@ -1,11 +1,14 @@
+import { CursorManager } from './CursorManager.js';
+
 export class Input {
     constructor(canvas) {
         this.canvas = canvas;
         this.keys = {};
         this.mouse = { x: 0, y: 0, down: false, clicked: false };
-        this.crosshair = document.getElementById('crosshair');
         this.hitmarker = document.getElementById('hitmarker');
         this.hitTimer = 0;
+
+        this.cursor = new CursorManager();
 
         this._onKeyDown = this._onKeyDown.bind(this);
         this._onKeyUp = this._onKeyUp.bind(this);
@@ -32,8 +35,7 @@ export class Input {
         const rect = this.canvas.getBoundingClientRect();
         this.mouse.x = e.clientX - rect.left;
         this.mouse.y = e.clientY - rect.top;
-        this.crosshair.style.left = e.clientX + 'px';
-        this.crosshair.style.top = e.clientY + 'px';
+        this.cursor.updatePosition(e.clientX, e.clientY);
         this.hitmarker.style.left = e.clientX + 'px';
         this.hitmarker.style.top = e.clientY + 'px';
     }

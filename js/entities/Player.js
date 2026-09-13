@@ -7,14 +7,14 @@ export class Player extends Entity {
         this.radius = 15;
         this.collisionRadius = 15;
         this.speed = 200;
-        this.hp = 100;
-        this.maxHp = 100;
+        this.hp = 50;
+        this.maxHp = 50;
         this.angle = 0;
 
         this.shootCooldown = 0;
-        this.shootRate = 0.2;
-        this.projectileSpeed = 500;
-        this.projectileDamage = 10;
+        this.shootRate = 1.0;
+        this.projectileSpeed = 400;
+        this.projectileDamage = 1;
 
         this.screenX = 0;
         this.screenY = 0;
@@ -23,6 +23,19 @@ export class Player extends Entity {
         this.invulnerableTimer = 0;
         this.invulnerableDuration = 0.8;
         this.blinkTimer = 0;
+
+        this.pierce = 0;
+        this.critChance = 0;
+        this.armor = 0;
+        this.hpRegen = 0;
+        this.thorns = 0;
+        this.shieldHits = 0;
+        this.chainLightning = 0;
+        this.burnDamage = 0;
+        this.bounce = 0;
+        this.multishot = 0;
+        this.coinMult = 0;
+        this.pickupRadius = 80;
     }
 
     takeDamage(amount) {
@@ -70,7 +83,7 @@ export class Player extends Entity {
 
         const distSq = this.x * this.x + this.y * this.y;
         if (distSq > 0) {
-            const maxDist = 1750 - this.radius;
+            const maxDist = (this.mapRadius || 800) - this.radius;
             if (distSq > maxDist * maxDist) {
                 const dist = Math.sqrt(distSq);
                 this.x = (this.x / dist) * maxDist;
@@ -85,13 +98,32 @@ export class Player extends Entity {
 
         this.shootCooldown = this.shootRate;
 
-        return new Projectile(
-            this.x + Math.cos(this.angle) * (this.radius + 5),
-            this.y + Math.sin(this.angle) * (this.radius + 5),
-            this.angle,
-            this.projectileSpeed,
-            this.projectileDamage
-        );
+        const count = 1 + (this.multishot || 0);
+        const spread = 0.15;
+        const baseAngle = this.angle;
+
+        if (count === 1) {
+            return [new Projectile(
+                this.x + Math.cos(baseAngle) * (this.radius + 5),
+                this.y + Math.sin(baseAngle) * (this.radius + 5),
+                baseAngle,
+                this.projectileSpeed,
+                this.projectileDamage
+            )];
+        }
+
+        const projectiles = [];
+        for (let i = 0; i < count; i++) {
+            const offset = (i - (count - 1) / 2) * spread;
+            projectiles.push(new Projectile(
+                this.x + Math.cos(baseAngle + offset) * (this.radius + 5),
+                this.y + Math.sin(baseAngle + offset) * (this.radius + 5),
+                baseAngle + offset,
+                this.projectileSpeed,
+                this.projectileDamage
+            ));
+        }
+        return projectiles;
     }
 
     render(ctx) {

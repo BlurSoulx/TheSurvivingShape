@@ -1,13 +1,14 @@
-import { UPGRADE_TREE, TREE_NODE_SIZE } from '../data/upgradeTree.js';
+import { UPGRADE_TREE, TREE_NODE_SIZE, BRANCH_COLORS, getNodeBranch } from '../data/upgradeTree.js';
 import { NODE_STATE } from './UpgradeTree.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export class TreeRenderer {
-    constructor(viewportEl, upgradeTree, shop) {
+    constructor(viewportEl, upgradeTree, shop, input) {
         this.viewport = viewportEl;
         this.upgradeTree = upgradeTree;
         this.shop = shop;
+        this.input = input;
 
         this.content = document.createElement('div');
         this.content.className = 'tree-content';
@@ -113,14 +114,15 @@ export class TreeRenderer {
         this.domNodes = {};
         this.domConnections = {};
 
-        const revealed = this.upgradeTree.getRevealedNodes();
-        for (const id of revealed) {
+        const allIds = this.upgradeTree.getAllNodeIds();
+
+        for (const id of allIds) {
             this._createNodeElement(id);
         }
 
-        for (const id of revealed) {
+        for (const id of allIds) {
             const node = UPGRADE_TREE[id];
-            if (node.parent && revealed.includes(node.parent)) {
+            if (node.parent) {
                 this._createConnection(node.parent, id);
             }
         }
@@ -138,52 +140,78 @@ export class TreeRenderer {
 
         const node = UPGRADE_TREE[id];
         const state = this.upgradeTree.getState(id);
+        const branch = getNodeBranch(id);
 
         const el = document.createElement('div');
         el.className = 'tree-node';
         el.dataset.nodeId = id;
+        el.dataset.branch = branch || '';
 
-        if (state === NODE_STATE.UNLOCKED) {
-            el.classList.add('unlocked');
-        } else if (state === NODE_STATE.AVAILABLE) {
-            el.classList.add('available');
+        if (id === 'root') {
+            el.classList.add('root-node');
+        } else {
+            el.classList.add('state-' + state);
+            if (branch) el.classList.add('branch-' + branch);
         }
 
         el.style.left = (node.position.x - TREE_NODE_SIZE / 2) + 'px';
         el.style.top = (node.position.y - TREE_NODE_SIZE / 2) + 'px';
 
-        const icon = document.createElement('span');
-        icon.className = 'tree-node-icon';
-        icon.textContent = node.icon;
-        el.appendChild(icon);
+        if (id === 'root') {
+            const icon = document.createElement('span');
+            icon.className = 'tree-node-icon';
+            icon.textContent = node.icon;
+            el.appendChild(icon);
+        } else if (state === NODE_STATE.LOCKED) {
+            const lock = document.createElement('span');
+            lock.className = 'tree-node-lock';
+            lock.textContent = '🔒';
+            el.appendChild(lock);
+        } else {
+            const icon = document.createElement('span');
+            icon.className = 'tree-node-icon';
+            icon.textContent = node.icon;
+            el.appendChild(icon);
 
-        if (state === NODE_STATE.UNLOCKED) {
-            const check = document.createElement('span');
-            check.className = 'tree-node-check';
-            check.textContent = '✓';
-            el.appendChild(check);
+            if (state === NODE_STATE.UNLOCKED) {
+                const check = document.createElement('span');
+                check.className = 'tree-node-check';
+                check.textContent = '✓';
+                el.appendChild(check);
+            }
         }
 
-        el.addEventListener('mouseover', (e) => {
-            e.stopPropagation();
-            if (!this._tooltipNodeId) {
-                this._showTooltip(id, el);
-            }
-        });
+        if (id !== 'root') {
+            el.addEventListener('mouseover', (e) => {
+                e.stopPropagation();
+                const state = this.upgradeTree.getState(id);
+                if (state === NODE_STATE.LOCKED) {
+                    this.input.cursor.setCursor('uiLocked');
+                } else if (state === NODE_STATE.AVAILABLE) {
+                    this.input.cursor.setCursor('uiHover');
+                } else {
+                    this.input.cursor.setCursor('ui');
+                }
+                if (!this._tooltipNodeId) {
+                    this._showTooltip(id, el);
+                }
+            });
 
-        el.addEventListener('mouseout', (e) => {
-            if (!el.contains(e.relatedTarget)) {
-                this.hideTooltip();
-            }
-        });
+            el.addEventListener('mouseout', (e) => {
+                if (!el.contains(e.relatedTarget)) {
+                    this.hideTooltip();
+                    this.input.cursor.setCursor('ui');
+                }
+            });
 
-        el.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const state = this.upgradeTree.getState(id);
-            if (state === NODE_STATE.AVAILABLE) {
-                this.onUnlock(id);
-            }
-        });
+            el.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const state = this.upgradeTree.getState(id);
+                if (state === NODE_STATE.AVAILABLE) {
+                    this.onUnlock(id);
+                }
+            });
+        }
 
         this.nodeLayer.appendChild(el);
         this.domNodes[id] = el;
@@ -209,21 +237,28 @@ export class TreeRenderer {
         const cx = child.position.x;
         const cy = child.position.y;
 
+        const parentOffset = (parentId === 'root' ? TREE_NODE_SIZE * Math.SQRT2 / 2 : TREE_NODE_SIZE / 2) - 2;
+        const childOffset = (childId === 'root' ? TREE_NODE_SIZE * Math.SQRT2 / 2 : TREE_NODE_SIZE / 2) - 2;
+
         const midY = (py + cy) / 2;
 
-        const d = `M ${px} ${py + TREE_NODE_SIZE / 2} ` +
+        const d = `M ${px} ${py + parentOffset} ` +
                   `L ${px} ${midY} ` +
                   `L ${cx} ${midY} ` +
-                  `L ${cx} ${cy - TREE_NODE_SIZE / 2}`;
+                  `L ${cx} ${cy - childOffset}`;
 
         const path = document.createElementNS(SVG_NS, 'path');
         path.setAttribute('d', d);
         path.setAttribute('fill', 'none');
-        path.setAttribute('stroke', '#4caf50');
-        path.setAttribute('stroke-width', '2');
+
+        if (this.upgradeTree.isUnlocked(childId)) {
+            const branch = getNodeBranch(childId);
+            path.classList.add('active');
+            if (branch) path.classList.add('branch-' + branch);
+        }
 
         if (animate) {
-            const length = path.getTotalLength ? 500 : 500;
+            const length = 500;
             path.style.strokeDasharray = length;
             path.style.strokeDashoffset = length;
             path.classList.add('drawing');
@@ -242,19 +277,63 @@ export class TreeRenderer {
         const el = this.domNodes[id];
         if (!el) return;
 
-        el.classList.remove('unlocked', 'available');
+        el.classList.remove('state-unlocked', 'state-available', 'state-locked');
+        el.classList.remove('branch-damage', 'branch-attack', 'branch-health', 'branch-economy');
+
         const state = this.upgradeTree.getState(id);
+        const branch = getNodeBranch(id);
+
+        el.classList.add('state-' + state);
+        if (branch) el.classList.add('branch-' + branch);
+
+        const existingIcon = el.querySelector('.tree-node-icon');
+        const existingLock = el.querySelector('.tree-node-lock');
+        const existingCheck = el.querySelector('.tree-node-check');
+
+        if (existingLock) existingLock.remove();
+        if (existingCheck) existingCheck.remove();
+
         if (state === NODE_STATE.UNLOCKED) {
-            el.classList.add('unlocked');
-            let check = el.querySelector('.tree-node-check');
-            if (!check) {
-                check = document.createElement('span');
+            if (!existingIcon) {
+                const icon = document.createElement('span');
+                icon.className = 'tree-node-icon';
+                icon.textContent = UPGRADE_TREE[id].icon;
+                el.appendChild(icon);
+            }
+            if (id !== 'root') {
+                const check = document.createElement('span');
                 check.className = 'tree-node-check';
                 check.textContent = '✓';
                 el.appendChild(check);
             }
+            for (const key of Object.keys(this.domConnections)) {
+                if (key.endsWith('->' + id)) {
+                    this.domConnections[key].classList.add('active');
+                    if (branch) this.domConnections[key].classList.add('branch-' + branch);
+                }
+            }
         } else if (state === NODE_STATE.AVAILABLE) {
-            el.classList.add('available');
+            if (existingIcon) {
+                existingIcon.textContent = UPGRADE_TREE[id].icon;
+            }
+        }
+
+        this._updateConnectionStates();
+    }
+
+    _updateConnectionStates() {
+        for (const key of Object.keys(this.domConnections)) {
+            const childId = key.split('->')[1];
+            const childState = this.upgradeTree.getState(childId);
+            const path = this.domConnections[key];
+
+            path.classList.remove('active', 'branch-damage', 'branch-attack', 'branch-health', 'branch-economy');
+
+            if (childState === NODE_STATE.UNLOCKED) {
+                const branch = getNodeBranch(childId);
+                path.classList.add('active');
+                if (branch) path.classList.add('branch-' + branch);
+            }
         }
     }
 
@@ -271,6 +350,9 @@ export class TreeRenderer {
 
         if (state === NODE_STATE.UNLOCKED) {
             this.cardCost.textContent = '✓ UNLOCKED';
+            this.cardBuy.classList.add('hidden');
+        } else if (state === NODE_STATE.LOCKED) {
+            this.cardCost.textContent = '🔒 LOCKED';
             this.cardBuy.classList.add('hidden');
         } else if (node.cost.amount === 0) {
             this.cardCost.textContent = 'FREE';

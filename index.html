@@ -15,9 +15,11 @@
         <div id="hud">
             <div id="hud-top">
                 <div id="wave-info">
-                    <span id="wave-level">LEVEL 1</span>
+                    <span id="wave-level">ROUND 1</span>
                     <span id="wave-dot">•</span>
-                    <span id="wave-enemies">ENEMIES: 0 / 0</span>
+                    <span id="wave-timer">30s</span>
+                    <span id="wave-dot2">•</span>
+                    <span id="wave-enemies">ENEMIES: 0</span>
                 </div>
             </div>
             <div id="boss-hp-container" class="hidden">
@@ -124,9 +126,95 @@
                 </div>
             </div>
             <div id="upgrade-panel" class="hidden">
-                <h2>LEVEL UP!</h2>
-                <div id="upgrade-subtitle">Choose an upgrade</div>
-                <div id="upgrade-options"></div>
+                <div id="summary-panels">
+                    <div id="summary-left">
+                        <div id="summary-enemy-list">
+                            <div class="summary-enemy-row" data-type="square">
+                                <span class="summary-enemy-icon">◼</span>
+                                <span class="summary-enemy-count">$0</span>
+                            </div>
+                            <div class="summary-enemy-row" data-type="triangle">
+                                <span class="summary-enemy-icon">▲</span>
+                                <span class="summary-enemy-count">$0</span>
+                            </div>
+                            <div class="summary-enemy-row" data-type="diamond">
+                                <span class="summary-enemy-icon">◆</span>
+                                <span class="summary-enemy-count">$0</span>
+                            </div>
+                            <div class="summary-enemy-row" data-type="pentagon">
+                                <span class="summary-enemy-icon">⬟</span>
+                                <span class="summary-enemy-count">$0</span>
+                            </div>
+                            <div class="summary-enemy-row" data-type="hexagon">
+                                <span class="summary-enemy-icon">⬢</span>
+                                <span class="summary-enemy-count">$0</span>
+                            </div>
+                            <div class="summary-enemy-row" data-type="star">
+                                <span class="summary-enemy-icon">★</span>
+                                <span class="summary-enemy-count">$0</span>
+                            </div>
+                        </div>
+                        <div class="summary-total-row">
+                            <span>TOTAL</span>
+                            <span id="summary-total-coins">$0</span>
+                        </div>
+                        <div id="summary-big-total">$0</div>
+                    </div>
+                    <div id="summary-right">
+                        <div class="summary-stat-badge">
+                            <span class="summary-stat-label">DMG</span>
+                            <span class="summary-stat-value" id="summary-stat-dmg">10</span>
+                        </div>
+                        <div class="summary-stat-badge">
+                            <span class="summary-stat-label">RATE</span>
+                            <span class="summary-stat-value" id="summary-stat-rate">1.0s</span>
+                        </div>
+                        <div class="summary-stat-badge">
+                            <span class="summary-stat-label">HP</span>
+                            <span class="summary-stat-value" id="summary-stat-hp">100</span>
+                        </div>
+                        <div class="summary-stat-badge">
+                            <span class="summary-stat-label">ARMOR</span>
+                            <span class="summary-stat-value" id="summary-stat-armor">0</span>
+                        </div>
+                    </div>
+                </div>
+                <div id="summary-kills">
+                    <div class="summary-kill-badge" data-type="square">
+                        <span class="summary-kill-icon">◼</span>
+                        <span class="summary-kill-count">0</span>
+                    </div>
+                    <div class="summary-kill-badge" data-type="triangle">
+                        <span class="summary-kill-icon">▲</span>
+                        <span class="summary-kill-count">0</span>
+                    </div>
+                    <div class="summary-kill-badge" data-type="diamond">
+                        <span class="summary-kill-icon">◆</span>
+                        <span class="summary-kill-count">0</span>
+                    </div>
+                    <div class="summary-kill-badge" data-type="pentagon">
+                        <span class="summary-kill-icon">⬟</span>
+                        <span class="summary-kill-count">0</span>
+                    </div>
+                    <div class="summary-kill-badge" data-type="hexagon">
+                        <span class="summary-kill-icon">⬢</span>
+                        <span class="summary-kill-count">0</span>
+                    </div>
+                    <div class="summary-kill-badge" data-type="star">
+                        <span class="summary-kill-icon">★</span>
+                        <span class="summary-kill-count">0</span>
+                    </div>
+                </div>
+                <div id="summary-buttons">
+                    <button id="upgrade-tree-btn" class="summary-btn">
+                        <span class="summary-btn-key">SHIFT</span>
+                        <span>Upgrades</span>
+                    </button>
+                    <button id="upgrade-continue" class="summary-btn">
+                        <span class="summary-btn-key">SPACE</span>
+                        <span>Continue</span>
+                    </button>
+                </div>
             </div>
             <div id="gameover-panel" class="hidden">
                 <h2>GAME OVER</h2>

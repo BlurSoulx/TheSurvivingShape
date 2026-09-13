@@ -95,9 +95,21 @@
 }
 
 .tree-connections path {
-    stroke: #4caf50;
-    stroke-width: 2;
+    stroke: rgba(80, 80, 90, 0.35);
+    stroke-width: 3;
     fill: none;
+}
+
+.tree-connections path.active.branch-damage {
+    stroke: #4caf50;
+}
+
+.tree-connections path.active.branch-attack {
+    stroke: #42a5f5;
+}
+
+.tree-connections path.active.branch-health {
+    stroke: #ef5350;
 }
 
 .tree-connections path.drawing {
@@ -117,16 +129,14 @@
     position: absolute;
     width: 52px;
     height: 52px;
-    border-radius: 8px;
+    border-radius: 6px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: none;
-    border: 2px solid rgba(255, 255, 255, 0.15);
-    background: rgba(18, 18, 26, 0.6);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    transition: transform 0.15s, box-shadow 0.15s, border-color 0.3s;
+    border: 2px solid rgba(80, 80, 90, 0.35);
+    background: #2a2a35;
+    transition: transform 0.15s, border-color 0.3s, background 0.3s;
     user-select: none;
 }
 
@@ -141,13 +151,19 @@
     pointer-events: none;
 }
 
+.tree-node-lock {
+    font-size: 18px;
+    line-height: 1;
+    pointer-events: none;
+    opacity: 0.6;
+}
+
 .tree-node-check {
     position: absolute;
     top: -4px;
     right: -4px;
     width: 16px;
     height: 16px;
-    background: #4caf50;
     border-radius: 50%;
     font-size: 10px;
     color: #fff;
@@ -157,31 +173,96 @@
     pointer-events: none;
 }
 
-.tree-node.available {
-    border-color: rgba(255, 213, 79, 0.6);
-    box-shadow: 0 0 12px rgba(255, 213, 79, 0.2);
-    animation: nodePulse 2s ease-in-out infinite;
+.tree-node.state-available {
+    border-color: rgba(160, 160, 170, 0.4);
+    background: #2a2a35;
 }
 
-.tree-node.available:hover {
-    box-shadow: 0 0 24px rgba(255, 213, 79, 0.45);
-    border-color: rgba(255, 236, 179, 0.8);
-    background: rgba(18, 18, 26, 0.75);
+.tree-node.state-available:hover {
+    border-color: rgba(180, 180, 190, 0.6);
+    background: #303040;
 }
 
-.tree-node.unlocked {
-    border-color: rgba(76, 175, 80, 0.6);
-    box-shadow: 0 0 10px rgba(76, 175, 80, 0.3);
-    background: rgba(20, 50, 20, 0.5);
+.tree-node.state-locked {
+    border-color: rgba(50, 50, 60, 0.5);
+    background: #1a1a22;
+}
+
+.tree-node.state-locked .tree-node-lock {
+    opacity: 0.4;
+}
+
+.tree-node.state-locked:hover {
+    transform: none;
+    z-index: auto;
+}
+
+.tree-node.state-unlocked.branch-damage {
+    border-color: #4caf50;
+    background: #1a301a;
+}
+
+.tree-node.state-unlocked.branch-damage .tree-node-check {
+    background: #4caf50;
+}
+
+.tree-node.state-unlocked.branch-attack {
+    border-color: #42a5f5;
+    background: #1a2535;
+}
+
+.tree-node.state-unlocked.branch-attack .tree-node-check {
+    background: #42a5f5;
+}
+
+.tree-node.state-unlocked.branch-health {
+    border-color: #ef5350;
+    background: #301a1a;
+}
+
+.tree-node.state-unlocked.branch-health .tree-node-check {
+    background: #ef5350;
+}
+
+.tree-node.state-unlocked.branch-economy {
+    border-color: #ffc107;
+    background: #302a1a;
+}
+
+.tree-node.state-unlocked.branch-economy .tree-node-check {
+    background: #ffc107;
+}
+
+.tree-node.root-node {
+    width: 52px;
+    height: 52px;
+    border-radius: 6px;
+    border: 2px solid rgba(80, 80, 90, 0.35);
+    background: #2a2a35;
+    cursor: none;
+    transform: rotate(45deg);
+}
+
+.tree-node.root-node .tree-node-icon {
+    display: none;
+}
+
+.tree-node.root-node::after {
+    content: '';
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #4caf50;
+    position: absolute;
+}
+
+.tree-node.root-node:hover {
+    transform: rotate(45deg);
+    z-index: auto;
 }
 
 .tree-node.revealing {
     animation: nodeReveal 0.4s ease-out;
-}
-
-@keyframes nodePulse {
-    0%, 100% { box-shadow: 0 0 8px rgba(255, 213, 79, 0.15); }
-    50% { box-shadow: 0 0 20px rgba(255, 213, 79, 0.4); }
 }
 
 @keyframes nodeReveal {
