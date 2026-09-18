@@ -9,8 +9,8 @@ import { ParticleSystem } from '../systems/ParticleSystem.js';
 import { ChestSystem } from '../systems/ChestSystem.js';
 import { BaseDefense } from '../systems/BaseDefense.js';
 import { PlacementSystem } from '../systems/PlacementSystem.js';
-import { UpgradeTree } from '../systems/UpgradeTree.js';
-import { TreeRenderer } from '../systems/TreeRenderer.js';
+// import { UpgradeTree } from '../systems/UpgradeTree.js';
+// import { TreeRenderer } from '../systems/TreeRenderer.js';
 import { STRUCTURES } from '../data/structures.js';
 import { ScreenShake } from '../utils/ScreenShake.js';
 import { DamageNumbers } from '../utils/DamageNumbers.js';
@@ -49,9 +49,9 @@ export class Game {
         this.chestSystem = new ChestSystem();
         this.baseDefense = new BaseDefense();
         this.placementSystem = new PlacementSystem();
-        this.upgradeTree = new UpgradeTree();
+        // this.upgradeTree = new UpgradeTree();
         this.coreEvolution = new CoreEvolution();
-        this.treeRenderer = null;
+        // this.treeRenderer = null;
 
         this.isShowingRoundUpgrades = false;
 
@@ -88,19 +88,19 @@ export class Game {
 
         this.upgradePanel = document.getElementById('upgrade-panel');
         this.upgradeContinue = document.getElementById('upgrade-continue');
-        this.upgradeTreeBtn = document.getElementById('upgrade-tree-btn');
+        // this.upgradeTreeBtn = document.getElementById('upgrade-tree-btn');
         this.upgradeContinue.addEventListener('click', () => this.startNextRound());
         this.upgradeContinue.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
         this.upgradeContinue.addEventListener('mouseout', () => this.input.cursor.setCursor('ui'));
-        this.upgradeTreeBtn.addEventListener('click', () => {
-            this.upgradePanel.classList.add('hidden');
-            this.menus.style.background = '';
-            this.menus.style.backdropFilter = '';
-            this.menus.style.webkitBackdropFilter = '';
-            this.toggleTree();
-        });
-        this.upgradeTreeBtn.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
-        this.upgradeTreeBtn.addEventListener('mouseout', () => this.input.cursor.setCursor('ui'));
+        // this.upgradeTreeBtn.addEventListener('click', () => {
+        //     this.upgradePanel.classList.add('hidden');
+        //     this.menus.style.background = '';
+        //     this.menus.style.backdropFilter = '';
+        //     this.menus.style.webkitBackdropFilter = '';
+        //     this.toggleTree();
+        // });
+        // this.upgradeTreeBtn.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
+        // this.upgradeTreeBtn.addEventListener('mouseout', () => this.input.cursor.setCursor('ui'));
 
         this.abilitySlot = document.getElementById('ability-slot');
         this.abilityCooldown = document.getElementById('ability-cooldown');
@@ -114,10 +114,10 @@ export class Game {
 
         this.menus = document.getElementById('menus');
 
-        this.treePanel = document.getElementById('tree-panel');
-        this.treeViewport = document.getElementById('tree-viewport');
-        this.treeCoinsCount = document.getElementById('tree-coins-count');
-        this.treeClose = document.getElementById('tree-close');
+        // this.treePanel = document.getElementById('tree-panel');
+        // this.treeViewport = document.getElementById('tree-viewport');
+        // this.treeCoinsCount = document.getElementById('tree-coins-count');
+        // this.treeClose = document.getElementById('tree-close');
 
         this.shopItems = document.querySelectorAll('.shop-item');
         this.shopItems.forEach(item => {
@@ -138,12 +138,12 @@ export class Game {
         this.shopClose.addEventListener('click', () => this.toggleShop());
         this.shopClose.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
         this.shopClose.addEventListener('mouseout', () => this.input.cursor.setCursor('ui'));
-        this.treeClose.addEventListener('click', () => this.toggleTree());
-        this.treeClose.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
-        this.treeClose.addEventListener('mouseout', () => this.input.cursor.setCursor('ui'));
-        this.upgradeBtn.addEventListener('click', () => this.toggleTree());
-        this.upgradeBtn.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
-        this.upgradeBtn.addEventListener('mouseout', () => this.input.cursor.setCursor('ui'));
+        // this.treeClose.addEventListener('click', () => this.toggleTree());
+        // this.treeClose.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
+        // this.treeClose.addEventListener('mouseout', () => this.input.cursor.setCursor('ui'));
+        // this.upgradeBtn.addEventListener('click', () => this.toggleTree());
+        // this.upgradeBtn.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
+        // this.upgradeBtn.addEventListener('mouseout', () => this.input.cursor.setCursor('ui'));
         this.abilitySlot.addEventListener('click', () => this.useAbility());
         this.gameoverRestart.addEventListener('click', () => this.restart());
         this.gameoverRestart.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
@@ -165,8 +165,8 @@ export class Game {
             if (e.key === 'Escape') {
                 if (this.isShowingRoundUpgrades) {
                     return;
-                } else if (this.upgradeTree.isOpen) {
-                    this.toggleTree();
+                // } else if (this.upgradeTree.isOpen) {
+                //     this.toggleTree();
                 } else if (this.shop.isOpen) {
                     this.toggleShop();
                 } else {
@@ -176,19 +176,19 @@ export class Game {
             if (e.key === 'b' || e.key === 'B') {
                 if (!this.paused) this.toggleShop();
             }
-            if (e.key === 'e' || e.key === 'E') {
-                if (!this.paused) this.toggleTree();
-            }
+            // if (e.key === 'e' || e.key === 'E') {
+            //     if (!this.paused) this.toggleTree();
+            // }
             if (e.key === 'q' || e.key === 'Q') {
                 this.useAbility();
             }
-            if (e.key === 't' || e.key === 'T' || (e.key === 'Shift' && this.isShowingRoundUpgrades)) {
-                if (!this.paused) {
-                    if (this.isShowingRoundUpgrades) {
-                        this.upgradePanel.classList.add('hidden');
-                    }
-                    this.toggleTree();
-                }
+            // if (e.key === 't' || e.key === 'T' || (e.key === 'Shift' && this.isShowingRoundUpgrades)) {
+            //     if (!this.paused) {
+            //         if (this.isShowingRoundUpgrades) {
+            //             this.upgradePanel.classList.add('hidden');
+            //         }
+            //         this.toggleTree();
+            //     }
             }
             if (e.key === ' ' && this.isShowingRoundUpgrades) {
                 e.preventDefault();
@@ -215,13 +215,13 @@ export class Game {
         this.roundManager = new RoundManager();
         this.fragmentCount = 0;
         this.abilitySystem = new AbilitySystem();
-        this.upgradeTree = new UpgradeTree();
+        // this.upgradeTree = new UpgradeTree();
         this.coreEvolution = new CoreEvolution();
         this.isShowingRoundUpgrades = false;
-        if (this.treeRenderer) {
-            this.treeRenderer.destroy();
-            this.treeRenderer = null;
-        }
+        // if (this.treeRenderer) {
+        //     this.treeRenderer.destroy();
+        //     this.treeRenderer = null;
+        // }
         this.abilitySlot.classList.remove('unlocked');
         document.getElementById('ability-icon').textContent = '';
         this.gameoverPanel.classList.add('hidden');
@@ -235,7 +235,7 @@ export class Game {
     }
 
     togglePause() {
-        if (this.gameOver || this.shop.isOpen || this.upgradeTree.isOpen || this.isShowingRoundUpgrades) return;
+        if (this.gameOver || this.shop.isOpen || this.isShowingRoundUpgrades) return;
         this.paused = !this.paused;
         if (this.paused) {
             this.pausePanel.classList.remove('hidden');
@@ -247,7 +247,7 @@ export class Game {
     }
 
     useAbility() {
-        if (this.shop.isOpen || this.upgradeTree.isOpen || this.gameOver || this.paused || this.isShowingRoundUpgrades) return;
+        if (this.shop.isOpen || this.gameOver || this.paused || this.isShowingRoundUpgrades) return;
 
         const result = this.abilitySystem.use('explosion', this.player.x, this.player.y, this.roundManager.enemies);
         if (result) {
@@ -281,50 +281,51 @@ export class Game {
         }
     }
 
-    toggleTree() {
-        if (this.paused) return;
-        this.upgradeTree.isOpen = !this.upgradeTree.isOpen;
-        if (this.upgradeTree.isOpen) {
-            this.treePanel.classList.remove('hidden');
-            this.treeCoinsCount.textContent = this.shop.coins;
-            this.input.cursor.setCursor('ui');
+    // toggleTree() - COMMENTED OUT (moved to XPTreeUnused)
+    // toggleTree() {
+    //     if (this.paused) return;
+    //     this.upgradeTree.isOpen = !this.upgradeTree.isOpen;
+    //     if (this.upgradeTree.isOpen) {
+    //         this.treePanel.classList.remove('hidden');
+    //         this.treeCoinsCount.textContent = this.shop.coins;
+    //         this.input.cursor.setCursor('ui');
+    //         if (!this.treeRenderer) {
+    //             this.treeRenderer = new TreeRenderer(this.treeViewport, this.upgradeTree, this.shop, this.input);
+    //             this.treeRenderer.onUnlock = (nodeId) => this.unlockTreeNode(nodeId);
+    //         }
+    //         this.treeRenderer.renderAll();
+    //     } else {
+    //         this.treePanel.classList.add('hidden');
+    //         if (this.treeRenderer) this.treeRenderer.hideTooltip();
+    //         this.input.cursor.reset();
+    //         if (this.isShowingRoundUpgrades) {
+    //             document.getElementById('summary-big-total').textContent = '$' + this.shop.coins;
+    //             this.menus.style.background = 'rgba(0, 0, 0, 0.5)';
+    //             this.menus.style.backdropFilter = 'blur(6px)';
+    //             this.menus.style.webkitBackdropFilter = 'blur(6px)';
+    //             this.upgradePanel.classList.remove('hidden');
+    //         }
+    //     }
+    // }
 
-            if (!this.treeRenderer) {
-                this.treeRenderer = new TreeRenderer(this.treeViewport, this.upgradeTree, this.shop, this.input);
-                this.treeRenderer.onUnlock = (nodeId) => this.unlockTreeNode(nodeId);
-            }
-            this.treeRenderer.renderAll();
-        } else {
-            this.treePanel.classList.add('hidden');
-            if (this.treeRenderer) this.treeRenderer.hideTooltip();
-            this.input.cursor.reset();
-            if (this.isShowingRoundUpgrades) {
-                document.getElementById('summary-big-total').textContent = '$' + this.shop.coins;
-                this.menus.style.background = 'rgba(0, 0, 0, 0.5)';
-                this.menus.style.backdropFilter = 'blur(6px)';
-                this.menus.style.webkitBackdropFilter = 'blur(6px)';
-                this.upgradePanel.classList.remove('hidden');
-            }
-        }
-    }
+    // unlockTreeNode() - COMMENTED OUT (moved to XPTreeUnused)
+    // unlockTreeNode(nodeId) {
+    //     const result = this.upgradeTree.unlock(nodeId, this.shop);
+    //     if (!result) return;
+    //     this.treeRenderer.updateNodeState(nodeId);
+    //     this.treeRenderer.revealChildren(nodeId, result.revealed);
+    //     this.treeRenderer.hideTooltip();
+    //     this.applyTreeEffects();
+    //     this.treeCoinsCount.textContent = this.shop.coins;
+    // }
 
-    unlockTreeNode(nodeId) {
-        const result = this.upgradeTree.unlock(nodeId, this.shop);
-        if (!result) return;
-
-        this.treeRenderer.updateNodeState(nodeId);
-        this.treeRenderer.revealChildren(nodeId, result.revealed);
-        this.treeRenderer.hideTooltip();
-        this.applyTreeEffects();
-        this.treeCoinsCount.textContent = this.shop.coins;
-    }
-
-    applyTreeEffects() {
-        this.upgradeTree.applyEffects(this.player);
-        this.roundManager.massLevel = this.player.massLevel || 0;
-        this.roundManager.bonusTime = this.player.bonusTime || 0;
-        this.roundManager.coinMult = 1 + (this.player.coinMult || 0);
-    }
+    // applyTreeEffects() - COMMENTED OUT (moved to XPTreeUnused)
+    // applyTreeEffects() {
+    //     this.upgradeTree.applyEffects(this.player);
+    //     this.roundManager.massLevel = this.player.massLevel || 0;
+    //     this.roundManager.bonusTime = this.player.bonusTime || 0;
+    //     this.roundManager.coinMult = 1 + (this.player.coinMult || 0);
+    // }
 
     updateShopItems() {
         const explosionItem = document.querySelector('[data-action="buy-explosion"]');
@@ -618,7 +619,7 @@ export class Game {
 
     update() {
         if (this.gameOver || this.paused) return;
-        if (this.shop.isOpen || this.isShowingRoundUpgrades || this.upgradeTree.isOpen) return;
+        if (this.shop.isOpen || this.isShowingRoundUpgrades) return;
 
         this.player.update(this.deltaTime, this.input, this.camera);
         this.camera.follow(this.player);
