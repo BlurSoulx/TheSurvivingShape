@@ -14,12 +14,19 @@
         
         <div id="hud">
             <div id="hud-top">
-                <div id="wave-info">
-                    <span id="wave-level">ROUND 1</span>
-                    <span id="wave-dot">•</span>
-                    <span id="wave-timer">30s</span>
-                    <span id="wave-dot2">•</span>
-                    <span id="wave-enemies">ENEMIES: 0</span>
+                <div id="xp-bar-container">
+                    <div id="xp-bar-track">
+                        <div id="xp-bar-fill"></div>
+                        <div id="xp-bar-text">0 / 20</div>
+                    </div>
+                    <div id="xp-bar-bottom">
+                        <span id="xp-bar-level">LVL 1</span>
+                        <div id="wave-info">
+                            <span id="wave-level">ROUND 1</span>
+                            <span id="wave-dot">•</span>
+                            <span id="wave-enemies">ENEMIES: 0</span>
+                        </div>
+                    </div>
                 </div>
             </div>
             <div id="boss-hp-container" class="hidden">
@@ -37,14 +44,11 @@
                         </svg>
                         <span id="hp-text">100</span>
                     </div>
-                    <div id="xp-circle">
-                        <svg viewBox="0 0 100 100">
-                            <circle class="xp-bg" cx="50" cy="50" r="45"/>
-                            <circle class="xp-fill" cx="50" cy="50" r="45"/>
-                        </svg>
-                        <span id="xp-level">1</span>
+                    <div id="weapon-display">
+                        <span id="weapon-icon">🔫</span>
+                        <span id="weapon-name">Pistol</span>
+                        <span id="weapon-level">Lv.1</span>
                     </div>
-                    <button id="upgrade-btn" class="hidden">UPGRADES</button>
                 </div>
                 <div id="hud-bottom-center">
                     <div id="ability-slot">
@@ -54,10 +58,6 @@
                     </div>
                 </div>
                 <div id="hud-bottom-right">
-                    <div id="fragments-container">
-                        <span id="fragments-icon">◇</span>
-                        <span id="fragments-count">0</span>
-                    </div>
                     <div id="coins-container">
                         <span id="coins-icon">●</span>
                         <span id="coins-count">0</span>
@@ -71,18 +71,6 @@
                 <h2>SHOP</h2>
                 <div id="shop-coins">Coins: <span id="shop-coins-count">0</span></div>
                 <div id="shop-items">
-                    <div class="shop-item" data-action="sell-square">
-                        <span>Sell Square Fragments (◆)</span>
-                        <span class="shop-price">+2 coins each</span>
-                    </div>
-                    <div class="shop-item" data-action="sell-triangle">
-                        <span>Sell Triangle Fragments (◆)</span>
-                        <span class="shop-price">+3 coins each</span>
-                    </div>
-                    <div class="shop-item" data-action="open-chest">
-                        <span>Open Chest 📦</span>
-                        <span class="shop-price" id="chest-price">20 coins</span>
-                    </div>
                     <div class="shop-divider">— Structures —</div>
                     <div class="shop-item" data-action="buy-turret">
                         <span>🔫 Turret</span>
@@ -105,10 +93,6 @@
                         <span>🔧 Repair Walls</span>
                         <span class="shop-price" id="repair-price">5 coins</span>
                     </div>
-                    <div class="shop-item" data-action="refuel-generator">
-                        <span>⛽ Refuel Generator</span>
-                        <span class="shop-price" id="refuel-price">3 fragments</span>
-                    </div>
                     <div class="shop-item" data-action="buy-explosion">
                         <span>Buy Explosion Ability</span>
                         <span class="shop-price">50 coins</span>
@@ -122,8 +106,8 @@
                     <div id="chest-reward-icon"></div>
                     <div id="chest-reward-name"></div>
                     <div id="chest-reward-desc"></div>
-                    <button id="chest-reward-close">OK</button>
                 </div>
+                <button id="chest-reward-close">OK</button>
             </div>
             <div id="upgrade-panel" class="hidden">
                 <div id="summary-panels">
@@ -211,6 +195,10 @@
                         <span>Continue</span>
                     </button>
                 </div>
+            </div>
+            <div id="levelup-panel" class="hidden">
+                <div class="levelup-title">LEVEL UP!</div>
+                <div class="levelup-options"></div>
             </div>
             <div id="gameover-panel" class="hidden">
                 <h2>GAME OVER</h2>

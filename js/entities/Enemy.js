@@ -28,6 +28,7 @@ export class Enemy extends Entity {
         this.burnTimer = 0;
         this.burnTickTimer = 0;
         this.chainHit = false;
+        this.xpValue = config.xpValue || config.reward?.fragments || 1;
     }
 
     update(deltaTime, targetX, targetY, targetRadius = 0) {
@@ -105,8 +106,8 @@ export class Enemy extends Entity {
 
         if (this.isBrilliant) {
             this.brilliantTimer += 0.05;
-            ctx.shadowColor = '#ffd54f';
-            ctx.shadowBlur = 12 + Math.sin(this.brilliantTimer) * 6;
+            ctx.shadowColor = '#ffc107';
+            ctx.shadowBlur = 16 + Math.sin(this.brilliantTimer) * 8;
         }
 
         if (this.config.shape === 'star') {
@@ -121,7 +122,11 @@ export class Enemy extends Entity {
             ShapeRenderer.drawPolygon(ctx, 0, 0, s, this.config.sides);
         }
 
-        ShapeRenderer.fillAndStroke(ctx, this.color, this.strokeColor);
+        if (this.isBrilliant) {
+            ShapeRenderer.fillAndStroke(ctx, '#ffc107', '#fff176');
+        } else {
+            ShapeRenderer.fillAndStroke(ctx, this.color, this.strokeColor);
+        }
 
         ctx.shadowBlur = 0;
         ctx.restore();
@@ -136,7 +141,7 @@ export class Enemy extends Entity {
             ctx.fillRect(barX, barY, barWidth, barHeight);
 
             const hpPercent = this.hp / this.maxHp;
-            ctx.fillStyle = '#f44336';
+            ctx.fillStyle = this.isBrilliant ? '#ffc107' : '#f44336';
             ctx.fillRect(barX, barY, barWidth * hpPercent, barHeight);
         }
     }

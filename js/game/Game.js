@@ -9,14 +9,15 @@ import { ParticleSystem } from '../systems/ParticleSystem.js';
 import { ChestSystem } from '../systems/ChestSystem.js';
 import { BaseDefense } from '../systems/BaseDefense.js';
 import { PlacementSystem } from '../systems/PlacementSystem.js';
-// import { UpgradeTree } from '../systems/UpgradeTree.js';
-// import { TreeRenderer } from '../systems/TreeRenderer.js';
 import { STRUCTURES } from '../data/structures.js';
 import { ScreenShake } from '../utils/ScreenShake.js';
 import { DamageNumbers } from '../utils/DamageNumbers.js';
 import { ABILITIES } from '../data/abilities.js';
 import { CoreEvolution } from '../systems/CoreEvolution.js';
-import { Fragment } from '../entities/Fragment.js';
+import { XPOrb } from '../entities/XPOrb.js';
+import { XPSystem } from '../systems/XPSystem.js';
+import { WEAPONS } from '../data/weapons.js';
+import { CHEST_REWARDS } from '../data/chestRewards.js';
 
 export class Game {
     constructor(canvas) {
@@ -30,30 +31,25 @@ export class Game {
         this.killCount = 0;
         this.damageFlash = 0;
         this.baseFlash = 0;
-        this.levelUpFlash = 0;
 
         this.input = new Input(canvas);
         this.camera = new Camera(0, 0);
         this.player = new Player(0, 0);
         this.base = new Base(0, 0);
         this.projectiles = [];
-        this.fragments = [];
+        this.xpOrbs = [];
         this.explosions = [];
         this.particles = new ParticleSystem(500);
         this.screenShake = new ScreenShake();
         this.damageNumbers = new DamageNumbers(100);
         this.roundManager = new RoundManager();
-        this.fragmentCount = 0;
         this.shop = new Shop();
         this.abilitySystem = new AbilitySystem();
         this.chestSystem = new ChestSystem();
         this.baseDefense = new BaseDefense();
         this.placementSystem = new PlacementSystem();
-        // this.upgradeTree = new UpgradeTree();
         this.coreEvolution = new CoreEvolution();
-        // this.treeRenderer = null;
-
-        this.isShowingRoundUpgrades = false;
+        this.xpSystem = new XPSystem();
 
         this.gridCanvas = null;
         this.gridCtx = null;
@@ -62,21 +58,29 @@ export class Game {
 
         this._prevHp = -1;
         this._prevMaxHp = -1;
-        this._prevFragments = -1;
+        this._prevXp = -1;
+        this._prevLevel = -1;
         this._prevCoins = -1;
         this._prevLevelText = '';
+        this._prevWeapon = '';
+        this._prevWeaponLevel = -1;
+
+        this.pendingLevelUp = false;
+        this.pendingChestOpen = null;
+        this._chestRewardShown = false;
 
         this.hpFill = document.querySelector('.hp-fill');
         this.hpText = document.getElementById('hp-text');
-        this.upgradeBtn = document.getElementById('upgrade-btn');
-        this.fragmentsCount = document.getElementById('fragments-count');
+        this.xpBarFill = document.getElementById('xp-bar-fill');
+        this.xpBarLevel = document.getElementById('xp-bar-level');
+        this.xpBarText = document.getElementById('xp-bar-text');
         this.waveInfo = document.getElementById('wave-info');
         this.waveLevel = document.getElementById('wave-level');
-        this.waveTimer = document.getElementById('wave-timer');
         this.waveEnemies = document.getElementById('wave-enemies');
         this.coinsCount = document.getElementById('coins-count');
-        this.coreCircleFill = document.querySelector('.xp-fill');
-        this.coreCircleLevel = document.getElementById('xp-level');
+        this.weaponIcon = document.getElementById('weapon-icon');
+        this.weaponName = document.getElementById('weapon-name');
+        this.weaponLevel = document.getElementById('weapon-level');
 
         this.bossHpContainer = document.getElementById('boss-hp-container');
         this.bossName = document.getElementById('boss-name');
@@ -86,21 +90,24 @@ export class Game {
         this.shopCoinsCount = document.getElementById('shop-coins-count');
         this.shopClose = document.getElementById('shop-close');
 
-        this.upgradePanel = document.getElementById('upgrade-panel');
-        this.upgradeContinue = document.getElementById('upgrade-continue');
-        // this.upgradeTreeBtn = document.getElementById('upgrade-tree-btn');
-        this.upgradeContinue.addEventListener('click', () => this.startNextRound());
-        this.upgradeContinue.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
-        this.upgradeContinue.addEventListener('mouseout', () => this.input.cursor.setCursor('ui'));
-        // this.upgradeTreeBtn.addEventListener('click', () => {
-        //     this.upgradePanel.classList.add('hidden');
-        //     this.menus.style.background = '';
-        //     this.menus.style.backdropFilter = '';
-        //     this.menus.style.webkitBackdropFilter = '';
-        //     this.toggleTree();
-        // });
-        // this.upgradeTreeBtn.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
-        // this.upgradeTreeBtn.addEventListener('mouseout', () => this.input.cursor.setCursor('ui'));
+        this.levelupPanel = document.getElementById('levelup-panel');
+        this.xpSystem._shouldQueue = () => this._chestRewardShown;
+        this.xpSystem.onLevelUp = (level) => {
+            if (this._chestRewardShown) {
+                this.pendingLevelUp = true;
+            } else {
+                this.input.cursor.setCursor('ui');
+            }
+        };
+        this.xpSystem.onUpgradeSelected = (upgrade, level) => {
+            this.xpSystem.applyUpgrade(this.player, upgrade);
+            this.input.cursor.reset();
+            if (this.pendingChestOpen) {
+                const reward = this.pendingChestOpen;
+                this.pendingChestOpen = null;
+                setTimeout(() => this._openChestAfterDelay(reward), 100);
+            }
+        };
 
         this.abilitySlot = document.getElementById('ability-slot');
         this.abilityCooldown = document.getElementById('ability-cooldown');
@@ -113,11 +120,6 @@ export class Game {
         this.pausePanel = document.getElementById('pause-panel');
 
         this.menus = document.getElementById('menus');
-
-        // this.treePanel = document.getElementById('tree-panel');
-        // this.treeViewport = document.getElementById('tree-viewport');
-        // this.treeCoinsCount = document.getElementById('tree-coins-count');
-        // this.treeClose = document.getElementById('tree-close');
 
         this.shopItems = document.querySelectorAll('.shop-item');
         this.shopItems.forEach(item => {
@@ -138,12 +140,6 @@ export class Game {
         this.shopClose.addEventListener('click', () => this.toggleShop());
         this.shopClose.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
         this.shopClose.addEventListener('mouseout', () => this.input.cursor.setCursor('ui'));
-        // this.treeClose.addEventListener('click', () => this.toggleTree());
-        // this.treeClose.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
-        // this.treeClose.addEventListener('mouseout', () => this.input.cursor.setCursor('ui'));
-        // this.upgradeBtn.addEventListener('click', () => this.toggleTree());
-        // this.upgradeBtn.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
-        // this.upgradeBtn.addEventListener('mouseout', () => this.input.cursor.setCursor('ui'));
         this.abilitySlot.addEventListener('click', () => this.useAbility());
         this.gameoverRestart.addEventListener('click', () => this.restart());
         this.gameoverRestart.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
@@ -155,19 +151,18 @@ export class Game {
         this.chestRewardName = document.getElementById('chest-reward-name');
         this.chestRewardDesc = document.getElementById('chest-reward-desc');
         this.chestRewardClose = document.getElementById('chest-reward-close');
-        this.chestRewardClose.addEventListener('click', () => this.closeChestReward());
+        if (this.chestRewardClose) {
+            this.chestRewardClose.addEventListener('click', () => this.closeChestReward());
+        }
 
         document.getElementById('pause-resume').addEventListener('click', () => this.togglePause());
         document.getElementById('pause-restart').addEventListener('click', () => this.restart());
 
         window.addEventListener('keydown', (e) => {
             if (this.gameOver) return;
+            if (this.xpSystem.isLevelingUp) return;
             if (e.key === 'Escape') {
-                if (this.isShowingRoundUpgrades) {
-                    return;
-                // } else if (this.upgradeTree.isOpen) {
-                //     this.toggleTree();
-                } else if (this.shop.isOpen) {
+                if (this.shop.isOpen) {
                     this.toggleShop();
                 } else {
                     this.togglePause();
@@ -176,23 +171,11 @@ export class Game {
             if (e.key === 'b' || e.key === 'B') {
                 if (!this.paused) this.toggleShop();
             }
-            // if (e.key === 'e' || e.key === 'E') {
-            //     if (!this.paused) this.toggleTree();
-            // }
             if (e.key === 'q' || e.key === 'Q') {
                 this.useAbility();
             }
-            // if (e.key === 't' || e.key === 'T' || (e.key === 'Shift' && this.isShowingRoundUpgrades)) {
-            //     if (!this.paused) {
-            //         if (this.isShowingRoundUpgrades) {
-            //             this.upgradePanel.classList.add('hidden');
-            //         }
-            //         this.toggleTree();
-            //     }
-            }
-            if (e.key === ' ' && this.isShowingRoundUpgrades) {
-                e.preventDefault();
-                this.startNextRound();
+            if (e.key === 'e' || e.key === 'E') {
+                this.tryOpenChest();
             }
         });
 
@@ -206,36 +189,50 @@ export class Game {
         this.killCount = 0;
         this.damageFlash = 0;
         this.baseFlash = 0;
-        this.levelUpFlash = 0;
+        this.pendingLevelUp = false;
+        this.pendingChestOpen = null;
+        this._chestRewardShown = false;
         this.player = new Player(0, 0);
         this.base = new Base(0, 0);
         this.projectiles = [];
-        this.fragments = [];
+        this.xpOrbs = [];
         this.explosions = [];
         this.roundManager = new RoundManager();
-        this.fragmentCount = 0;
         this.abilitySystem = new AbilitySystem();
-        // this.upgradeTree = new UpgradeTree();
         this.coreEvolution = new CoreEvolution();
-        this.isShowingRoundUpgrades = false;
-        // if (this.treeRenderer) {
-        //     this.treeRenderer.destroy();
-        //     this.treeRenderer = null;
-        // }
+        this.xpSystem = new XPSystem();
+        this.xpSystem._shouldQueue = () => this._chestRewardShown;
+        this.xpSystem.onLevelUp = (level) => {
+            if (this._chestRewardShown) {
+                this.pendingLevelUp = true;
+            } else {
+                this.input.cursor.setCursor('ui');
+            }
+        };
+        this.xpSystem.onUpgradeSelected = (upgrade, level) => {
+            this.xpSystem.applyUpgrade(this.player, upgrade);
+            this.input.cursor.reset();
+            if (this.pendingChestOpen) {
+                const reward = this.pendingChestOpen;
+                this.pendingChestOpen = null;
+                setTimeout(() => this._openChestAfterDelay(reward), 100);
+            }
+        };
         this.abilitySlot.classList.remove('unlocked');
         document.getElementById('ability-icon').textContent = '';
         this.gameoverPanel.classList.add('hidden');
         this.pausePanel.classList.add('hidden');
-        this.upgradePanel.classList.add('hidden');
+        this.levelupPanel.classList.add('hidden');
         this._prevHp = -1;
-        this._prevFragments = -1;
+        this._prevXp = -1;
+        this._prevLevel = -1;
         this._prevCoins = -1;
         this._prevLevelText = '';
         this.roundManager.startRound();
     }
 
     togglePause() {
-        if (this.gameOver || this.shop.isOpen || this.isShowingRoundUpgrades) return;
+        if (this.gameOver || this.shop.isOpen || this.xpSystem.isLevelingUp) return;
         this.paused = !this.paused;
         if (this.paused) {
             this.pausePanel.classList.remove('hidden');
@@ -247,7 +244,7 @@ export class Game {
     }
 
     useAbility() {
-        if (this.shop.isOpen || this.gameOver || this.paused || this.isShowingRoundUpgrades) return;
+        if (this.shop.isOpen || this.gameOver || this.paused || this.xpSystem.isLevelingUp) return;
 
         const result = this.abilitySystem.use('explosion', this.player.x, this.player.y, this.roundManager.enemies);
         if (result) {
@@ -267,6 +264,27 @@ export class Game {
         }
     }
 
+    tryOpenChest() {
+        if (this.gameOver || this.paused) return;
+        if (!this.chestSystem.promptVisible) return;
+
+        const reward = this.chestSystem.openNearestChest(this.shop.coins);
+        if (reward) {
+            this.shop.spend(this.chestSystem.chestCost);
+            this.updateShopUI();
+            if (this.xpSystem.isLevelingUp) {
+                this.pendingChestOpen = reward;
+            } else {
+                this._openChestAfterDelay(reward);
+            }
+        }
+    }
+
+    _openChestAfterDelay(reward) {
+        this._chestRewardShown = true;
+        this.showChestReward(reward);
+    }
+
     toggleShop() {
         if (this.paused) return;
         this.shop.isOpen = !this.shop.isOpen;
@@ -281,52 +299,6 @@ export class Game {
         }
     }
 
-    // toggleTree() - COMMENTED OUT (moved to XPTreeUnused)
-    // toggleTree() {
-    //     if (this.paused) return;
-    //     this.upgradeTree.isOpen = !this.upgradeTree.isOpen;
-    //     if (this.upgradeTree.isOpen) {
-    //         this.treePanel.classList.remove('hidden');
-    //         this.treeCoinsCount.textContent = this.shop.coins;
-    //         this.input.cursor.setCursor('ui');
-    //         if (!this.treeRenderer) {
-    //             this.treeRenderer = new TreeRenderer(this.treeViewport, this.upgradeTree, this.shop, this.input);
-    //             this.treeRenderer.onUnlock = (nodeId) => this.unlockTreeNode(nodeId);
-    //         }
-    //         this.treeRenderer.renderAll();
-    //     } else {
-    //         this.treePanel.classList.add('hidden');
-    //         if (this.treeRenderer) this.treeRenderer.hideTooltip();
-    //         this.input.cursor.reset();
-    //         if (this.isShowingRoundUpgrades) {
-    //             document.getElementById('summary-big-total').textContent = '$' + this.shop.coins;
-    //             this.menus.style.background = 'rgba(0, 0, 0, 0.5)';
-    //             this.menus.style.backdropFilter = 'blur(6px)';
-    //             this.menus.style.webkitBackdropFilter = 'blur(6px)';
-    //             this.upgradePanel.classList.remove('hidden');
-    //         }
-    //     }
-    // }
-
-    // unlockTreeNode() - COMMENTED OUT (moved to XPTreeUnused)
-    // unlockTreeNode(nodeId) {
-    //     const result = this.upgradeTree.unlock(nodeId, this.shop);
-    //     if (!result) return;
-    //     this.treeRenderer.updateNodeState(nodeId);
-    //     this.treeRenderer.revealChildren(nodeId, result.revealed);
-    //     this.treeRenderer.hideTooltip();
-    //     this.applyTreeEffects();
-    //     this.treeCoinsCount.textContent = this.shop.coins;
-    // }
-
-    // applyTreeEffects() - COMMENTED OUT (moved to XPTreeUnused)
-    // applyTreeEffects() {
-    //     this.upgradeTree.applyEffects(this.player);
-    //     this.roundManager.massLevel = this.player.massLevel || 0;
-    //     this.roundManager.bonusTime = this.player.bonusTime || 0;
-    //     this.roundManager.coinMult = 1 + (this.player.coinMult || 0);
-    // }
-
     updateShopItems() {
         const explosionItem = document.querySelector('[data-action="buy-explosion"]');
         if (this.abilitySystem.unlocked.includes('explosion')) {
@@ -336,19 +308,7 @@ export class Game {
     }
 
     handleShopAction(action) {
-        if (action === 'sell-square') {
-            if (this.fragmentCount >= 1) {
-                this.fragmentCount -= 1;
-                this.shop.sellFragments('square', 1);
-                this.updateShopUI();
-            }
-        } else if (action === 'sell-triangle') {
-            if (this.fragmentCount >= 1) {
-                this.fragmentCount -= 1;
-                this.shop.sellFragments('triangle', 1);
-                this.updateShopUI();
-            }
-        } else if (action === 'buy-explosion') {
+        if (action === 'buy-explosion') {
             if (this.shop.canAfford(50) && !this.abilitySystem.unlocked.includes('explosion')) {
                 this.shop.spend(50);
                 this.abilitySystem.unlock('explosion');
@@ -356,15 +316,6 @@ export class Game {
                 document.getElementById('ability-icon').textContent = '💥';
                 this.updateShopUI();
                 this.updateShopItems();
-            }
-        } else if (action === 'open-chest') {
-            if (this.chestSystem.canOpen(this.shop.coins)) {
-                this.shop.spend(this.chestSystem.chestCost);
-                const reward = this.chestSystem.openChest();
-                if (reward) {
-                    this.showChestReward(reward);
-                    this.updateShopUI();
-                }
             }
         } else if (action.startsWith('buy-')) {
             const type = action.replace('buy-', '');
@@ -387,31 +338,12 @@ export class Game {
                 this.baseDefense.repairAllWalls();
                 this.updateShopUI();
             }
-        } else if (action === 'refuel-generator') {
-            const cost = 3;
-            if (this.fragmentCount >= cost && this.baseDefense.hasInactiveGenerators()) {
-                this.fragmentCount -= cost;
-                this.baseDefense.refuelAllGenerators();
-                this.updateShopUI();
-            }
         }
     }
 
     updateShopUI() {
         this.shopCoinsCount.textContent = this.shop.coins;
         this.coinsCount.textContent = this.shop.coins;
-
-        const chestItem = document.querySelector('[data-action="open-chest"]');
-        if (this.chestSystem.getChestCount() === 0) {
-            chestItem.classList.add('disabled');
-            document.getElementById('chest-price').textContent = 'No chests';
-        } else if (!this.shop.canAfford(this.chestSystem.chestCost)) {
-            chestItem.classList.add('disabled');
-            document.getElementById('chest-price').textContent = this.chestSystem.chestCost + ' coins';
-        } else {
-            chestItem.classList.remove('disabled');
-            document.getElementById('chest-price').textContent = this.chestSystem.chestCost + ' coins';
-        }
 
         this.updateStructureShopItem('turret');
         this.updateStructureShopItem('wall');
@@ -429,19 +361,6 @@ export class Game {
         } else {
             repairItem.classList.remove('disabled');
             repairPriceEl.textContent = '5 coins';
-        }
-
-        const refuelItem = document.querySelector('[data-action="refuel-generator"]');
-        const refuelPriceEl = document.getElementById('refuel-price');
-        if (!this.baseDefense.hasInactiveGenerators()) {
-            refuelItem.classList.add('disabled');
-            refuelPriceEl.textContent = 'All active';
-        } else if (this.fragmentCount < 3) {
-            refuelItem.classList.add('disabled');
-            refuelPriceEl.textContent = '3 fragments';
-        } else {
-            refuelItem.classList.remove('disabled');
-            refuelPriceEl.textContent = '3 fragments';
         }
     }
 
@@ -467,12 +386,71 @@ export class Game {
 
     showChestReward(reward) {
         this.pendingChestReward = reward;
-        this.chestRewardRarity.textContent = reward.rarity;
-        this.chestRewardRarity.style.color = reward.rarity === 'EPIC' ? '#ffd54f' : reward.rarity === 'RARE' ? '#4fc3f7' : '#aaa';
-        this.chestRewardIcon.textContent = reward.icon;
-        this.chestRewardName.textContent = reward.name;
-        this.chestRewardDesc.textContent = reward.description;
         this.chestRewardPopup.classList.remove('hidden');
+        this.chestRewardClose.classList.remove('visible');
+        this.input.cursor.setCursor('ui');
+        this._startSlotAnimation(reward);
+    }
+
+    _startSlotAnimation(reward) {
+        const iconEl = this.chestRewardIcon;
+        const nameEl = this.chestRewardName;
+        const descEl = this.chestRewardDesc;
+        const rarityEl = this.chestRewardRarity;
+        const innerEl = document.getElementById('chest-reward-inner');
+
+        const allRewards = CHEST_REWARDS;
+        let currentIndex = 0;
+        let interval = 50;
+        let elapsed = 0;
+        const totalDuration = 1200;
+
+        innerEl.className = 'rarity-common';
+        iconEl.classList.remove('resolved');
+        iconEl.textContent = allRewards[0].icon;
+        nameEl.textContent = allRewards[0].name;
+        descEl.textContent = '';
+        rarityEl.textContent = 'COMMON';
+        rarityEl.style.color = '#aaa';
+
+        const spin = () => {
+            elapsed += interval;
+            const r = allRewards[currentIndex % allRewards.length];
+            const rColor = r.rarity === 'EPIC' ? '#ffd54f' : r.rarity === 'RARE' ? '#4fc3f7' : '#aaa';
+            iconEl.textContent = r.icon;
+            nameEl.textContent = r.name;
+            rarityEl.textContent = r.rarity;
+            rarityEl.style.color = rColor;
+
+            const rClass = r.rarity === 'EPIC' ? 'rarity-epic' : r.rarity === 'RARE' ? 'rarity-rare' : 'rarity-common';
+            innerEl.className = rClass;
+
+            currentIndex++;
+
+            if (elapsed < totalDuration * 0.6) {
+                interval = 50;
+            } else if (elapsed < totalDuration * 0.85) {
+                interval = 120;
+            } else if (elapsed < totalDuration) {
+                interval = 250;
+            } else {
+                const finalColor = reward.rarity === 'EPIC' ? '#ffd54f' : reward.rarity === 'RARE' ? '#4fc3f7' : '#aaa';
+                const finalClass = reward.rarity === 'EPIC' ? 'rarity-epic' : reward.rarity === 'RARE' ? 'rarity-rare' : 'rarity-common';
+                iconEl.textContent = reward.icon;
+                nameEl.textContent = reward.name;
+                descEl.textContent = reward.description;
+                rarityEl.textContent = reward.rarity;
+                rarityEl.style.color = finalColor;
+                innerEl.className = finalClass;
+                iconEl.classList.add('resolved');
+                this.chestRewardClose.classList.add('visible');
+                return;
+            }
+
+            setTimeout(spin, interval);
+        };
+
+        spin();
     }
 
     closeChestReward() {
@@ -481,6 +459,14 @@ export class Game {
             this.pendingChestReward = null;
         }
         this.chestRewardPopup.classList.add('hidden');
+        this.chestRewardClose.classList.remove('visible');
+        this._chestRewardShown = false;
+        this.input.cursor.reset();
+
+        if (this.pendingLevelUp) {
+            this.pendingLevelUp = false;
+            setTimeout(() => this.xpSystem.processQueuedLevelUp(), 100);
+        }
     }
 
     _onCoreEvolve() {
@@ -490,19 +476,23 @@ export class Game {
     }
 
     applyChestReward(reward) {
-        const { stat, percent, flat } = reward.effect;
+        const { stat, percent, flat, bracketA, bracketB, bracketC } = reward.effect;
         if (stat === 'heal') {
             this.player.hp = Math.min(this.player.hp + flat, this.player.maxHp);
+        } else if (bracketA) {
+            this.player.bracketA += bracketA;
+        } else if (bracketB) {
+            this.player.bracketB += bracketB;
+        } else if (bracketC) {
+            this.player.bracketC += bracketC;
         } else if (stat === 'multishot') {
             this.player.multishot = (this.player.multishot || 0) + flat;
-        } else if (stat === 'ricochet') {
-            this.player.ricochet = (this.player.ricochet || 0) + flat;
-        } else if (stat === 'critChance') {
-            this.player.critChance = (this.player.critChance || 0) + percent;
         } else if (stat === 'chainLightning') {
             this.player.chainLightning = (this.player.chainLightning || 0) + flat;
-        } else if (stat === 'tempShield') {
-            this.player.tempShieldDuration = flat;
+        } else if (stat === 'pierce') {
+            this.player.pierce = (this.player.pierce || 0) + flat;
+        } else if (stat === 'soulsOnKill') {
+            this.player.soulsOnKill = (this.player.soulsOnKill || 0) + flat;
         } else if (percent) {
             this.player[stat] = this.player[stat] * (1 + percent);
         } else if (flat) {
@@ -510,70 +500,8 @@ export class Game {
         }
     }
 
-    showUpgrades() {
-        if (this.paused) return;
-        this.isShowingRoundUpgrades = true;
-        this.input.cursor.setCursor('ui');
-        this.menus.style.background = 'rgba(0, 0, 0, 0.5)';
-        this.menus.style.backdropFilter = 'blur(6px)';
-        this.menus.style.webkitBackdropFilter = 'blur(6px)';
-
-        const killsByType = this.roundManager.roundKillsByType;
-
-        const counts = { square: 0, triangle: 0, diamond: 0, pentagon: 0, hexagon: 0, star: 0 };
-        for (const [name, data] of Object.entries(killsByType)) {
-            const lower = name.toLowerCase();
-            if (lower.includes('square')) counts.square += data.count;
-            else if (lower.includes('triangle')) counts.triangle += data.count;
-            else if (lower.includes('diamond')) counts.diamond += data.count;
-            else if (lower.includes('pentagon')) counts.pentagon += data.count;
-            else if (lower.includes('hexagon')) counts.hexagon += data.count;
-            else if (lower.includes('star')) counts.star += data.count;
-        }
-
-        const rows = document.querySelectorAll('#summary-enemy-list .summary-enemy-row');
-        const available = this.roundManager.availableEnemies;
-        for (const row of rows) {
-            const type = row.dataset.type;
-            const isAvailable = available.some(e => e.toLowerCase().includes(type));
-            row.classList.toggle('inactive', !isAvailable);
-            row.querySelector('.summary-enemy-count').textContent = '$' + (counts[type] || 0);
-        }
-
-        const killBadges = document.querySelectorAll('#summary-kills .summary-kill-badge');
-        for (const badge of killBadges) {
-            const type = badge.dataset.type;
-            badge.querySelector('.summary-kill-count').textContent = counts[type] || 0;
-        }
-
-        document.getElementById('summary-stat-dmg').textContent = Math.round(this.player.projectileDamage);
-        document.getElementById('summary-stat-rate').textContent = (this.player.shootRate).toFixed(2) + 's';
-        document.getElementById('summary-stat-hp').textContent = this.player.maxHp;
-        document.getElementById('summary-stat-armor').textContent = this.player.armor || 0;
-
-        document.getElementById('summary-total-coins').textContent = '$' + this.roundManager.roundCoinsEarned;
-        document.getElementById('summary-big-total').textContent = '$' + this.roundManager.roundCoinsEarned;
-
-        this.upgradePanel.classList.remove('hidden');
-    }
-
-    startNextRound() {
-        this.isShowingRoundUpgrades = false;
-        this.input.cursor.reset();
-        this.menus.style.background = '';
-        this.menus.style.backdropFilter = '';
-        this.menus.style.webkitBackdropFilter = '';
-        this.upgradePanel.classList.add('hidden');
-        this.roundManager.startRound();
-    }
-
     closeUpgrades() {
-        this.isShowingRoundUpgrades = false;
         this.input.cursor.reset();
-        this.menus.style.background = '';
-        this.menus.style.backdropFilter = '';
-        this.menus.style.webkitBackdropFilter = '';
-        this.upgradePanel.classList.add('hidden');
     }
 
     resize() {
@@ -619,7 +547,8 @@ export class Game {
 
     update() {
         if (this.gameOver || this.paused) return;
-        if (this.shop.isOpen || this.isShowingRoundUpgrades) return;
+        if (this.shop.isOpen) return;
+        if (this.xpSystem.isLevelingUp) return;
 
         this.player.update(this.deltaTime, this.input, this.camera);
         this.camera.follow(this.player);
@@ -658,12 +587,49 @@ export class Game {
 
         if (this.damageFlash > 0) this.damageFlash -= this.deltaTime;
         if (this.baseFlash > 0) this.baseFlash -= this.deltaTime;
-        if (this.levelUpFlash > 0) this.levelUpFlash -= this.deltaTime;
 
-        const projectiles = this.player.tryShoot(this.input);
+        const projectiles = this.player.autoShoot(this.roundManager.enemies);
         if (projectiles) {
             for (const p of projectiles) {
                 this.projectiles.push(p);
+            }
+        }
+
+        if (this.player.frostNova && this.player.frostNovaTimer >= 5) {
+            this.player.frostNovaTimer = 0;
+            for (const enemy of this.roundManager.enemies) {
+                if (!enemy.alive) continue;
+                const dx = enemy.x - this.player.x;
+                const dy = enemy.y - this.player.y;
+                if (dx * dx + dy * dy < 150 * 150) {
+                    enemy.speed *= 0.3;
+                    enemy._frostTimer = 1;
+                    this.particles.emit(enemy.x, enemy.y, '#4fc3f7', 6);
+                }
+            }
+        }
+
+        for (const enemy of this.roundManager.enemies) {
+            if (enemy._frostTimer > 0) {
+                enemy._frostTimer -= this.deltaTime;
+                if (enemy._frostTimer <= 0) {
+                    enemy.speed = enemy.config.speed;
+                    enemy._frostTimer = 0;
+                }
+            }
+        }
+
+        if (this.player.blackHole) {
+            for (const enemy of this.roundManager.enemies) {
+                if (!enemy.alive) continue;
+                const dx = this.player.x - enemy.x;
+                const dy = this.player.y - enemy.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < 200 && dist > 0) {
+                    const pull = 80;
+                    enemy.x += (dx / dist) * pull * this.deltaTime;
+                    enemy.y += (dy / dist) * pull * this.deltaTime;
+                }
             }
         }
 
@@ -737,6 +703,8 @@ export class Game {
                 }
                 if (hit) {
                     let dmg = p.damage;
+                    const killBonus = 1 + Math.floor(this.killCount / 10) * 0.25;
+                    dmg *= killBonus;
                     const isCrit = Math.random() < (this.player.critChance || 0);
                     if (isCrit) dmg *= 2;
 
@@ -764,10 +732,11 @@ export class Game {
                             }
                         }
                         if (closest) {
-                            closest.takeDamage(Math.round(dmg * 0.5));
+                            const chainDmg = dmg * 0.5;
+                            closest.takeDamage(Math.round(chainDmg));
                             closest.chainHit = true;
                             this.particles.emit(closest.x, closest.y, '#42a5f5', 6);
-                            this.damageNumbers.add(closest.x, closest.y - closest.radius - 10, Math.round(dmg * 0.5), '#42a5f5');
+                            this.damageNumbers.add(closest.x, closest.y - closest.radius - 10, Math.round(chainDmg), '#42a5f5');
                         }
                     }
 
@@ -799,8 +768,8 @@ export class Game {
                         }
                         if (nextTarget) {
                             const angle = Math.atan2(nextTarget.y - p.y, nextTarget.x - p.x);
-                            p.vx = Math.cos(angle) * (this.player.projectileSpeed || 400);
-                            p.vy = Math.sin(angle) * (this.player.projectileSpeed || 400);
+                            p.vx = Math.cos(angle) * this.player.getProjectileSpeed();
+                            p.vy = Math.sin(angle) * this.player.getProjectileSpeed();
                             p.bounceCount++;
                         } else {
                             p.alive = false;
@@ -813,6 +782,7 @@ export class Game {
         }
 
         this.projectiles = this.projectiles.filter(p => p.alive);
+        this.roundManager.enemies = this.roundManager.enemies.filter(e => e.alive);
 
         for (let i = this.roundManager.enemies.length - 1; i >= 0; i--) {
             const enemy = this.roundManager.enemies[i];
@@ -843,35 +813,51 @@ export class Game {
                 this.screenShake.trigger(3, 0.15);
                 this.damageNumbers.add(enemy.x, enemy.y - enemy.radius - 10, coinReward, '#4caf50', '$');
 
-                const fragCount = enemy.reward.fragments || 1;
-                for (let f = 0; f < fragCount; f++) {
+                const xpAmount = enemy.xpValue || enemy.reward.fragments || 1;
+                for (let f = 0; f < xpAmount; f++) {
                     const fx = enemy.x + (Math.random() - 0.5) * 10;
                     const fy = enemy.y + (Math.random() - 0.5) * 10;
-                    this.fragments.push(new Fragment(fx, fy, this.base.x, this.base.y, enemy.color, enemy.config.shape, enemy.config.sides));
+                    this.xpOrbs.push(new XPOrb(fx, fy, 1));
                 }
 
                 if (enemy.isBrilliant) {
                     this.chestSystem.spawnChest(enemy.x, enemy.y);
                     this.particles.emit(enemy.x, enemy.y, '#ffd54f', 20);
                 }
+
+                if ((this.player.lifesteal || 0) > 0) {
+                    const heal = Math.ceil(enemy.maxHp * this.player.lifesteal);
+                    this.player.hp = Math.min(this.player.hp + heal, this.player.maxHp);
+                    this.damageNumbers.add(this.player.x, this.player.y - 30, '+' + heal, '#4caf50');
+                }
+
+                if ((this.player.soulsOnKill || 0) > 0) {
+                    const soulDmg = this.player.getEffectiveDamage() * (1 + Math.floor(this.killCount / 10) * 0.25) * 0.5;
+                    for (let s = 0; s < this.player.soulsOnKill; s++) {
+                        let nearestEnemy = null;
+                        let nearestDist = 200 * 200;
+                        for (const other of this.roundManager.enemies) {
+                            if (other === enemy || !other.alive) continue;
+                            const sdx = other.x - enemy.x;
+                            const sdy = other.y - enemy.y;
+                            const sdist = sdx * sdx + sdy * sdy;
+                            if (sdist < nearestDist) {
+                                nearestDist = sdist;
+                                nearestEnemy = other;
+                            }
+                        }
+                        if (nearestEnemy) {
+                            nearestEnemy.takeDamage(Math.round(soulDmg));
+                            this.particles.emit(nearestEnemy.x, nearestEnemy.y, '#ab47bc', 6);
+                            this.damageNumbers.add(nearestEnemy.x, nearestEnemy.y - nearestEnemy.radius - 10, Math.round(soulDmg), '#ab47bc');
+                        }
+                    }
+                }
             }
         }
 
         for (const enemy of this.roundManager.enemies) {
             if (enemy.alive) enemy.chainHit = false;
-        }
-
-        for (const enemy of this.roundManager.enemies) {
-            if (enemy.alive && enemy.isCollidingWith(this.base) && enemy.canDamage()) {
-                let damage = enemy.damage;
-                damage = this.baseDefense.absorbDamageForBase(damage);
-                if (damage > 0) {
-                    this.base.takeDamage(damage);
-                }
-                enemy.applyDamageCooldown();
-                this.baseFlash = 0.2;
-                this.screenShake.trigger(5, 0.2);
-            }
         }
 
         for (const enemy of this.roundManager.enemies) {
@@ -898,24 +884,9 @@ export class Game {
             }
         }
 
-        for (const p of this.roundManager.enemyProjectiles) {
-            if (!p.alive) continue;
-            const dx = p.x - this.base.x;
-            const dy = p.y - this.base.y;
-            const rSum = p.radius + this.base.collisionRadius;
-            if (dx * dx + dy * dy < rSum * rSum) {
-                let damage = p.damage;
-                damage = this.baseDefense.absorbDamageForBase(damage);
-                if (damage > 0) {
-                    this.base.takeDamage(damage);
-                }
-                p.alive = false;
-                this.baseFlash = 0.2;
-                this.screenShake.trigger(4, 0.2);
-            }
-        }
-
         this.chestSystem.update(this.deltaTime);
+
+        this.chestSystem.findNearestChest(this.player.x, this.player.y, this.player.pickupRadius || 80);
 
         for (let i = this.explosions.length - 1; i >= 0; i--) {
             const exp = this.explosions[i];
@@ -930,16 +901,15 @@ export class Game {
 
         this.particles.update(this.deltaTime);
 
-        for (let i = this.fragments.length - 1; i >= 0; i--) {
-            const frag = this.fragments[i];
-            frag.update(this.deltaTime);
-            if (frag.onGround && frag.checkPickup(this.player.x, this.player.y, this.player.pickupRadius || 80)) {
-                frag.pickup();
+        for (let i = this.xpOrbs.length - 1; i >= 0; i--) {
+            const orb = this.xpOrbs[i];
+            orb.update(this.deltaTime, this.player.x, this.player.y, this.player.pickupRadius || 80);
+            if (orb.absorbed) {
+                this.xpSystem.addXp(orb.amount);
+                this.particles.emit(orb.x, orb.y, '#4caf50', 3);
             }
-            if (!frag.alive) {
-                this.fragmentCount++;
-                this.particles.emit(frag.x, frag.y, frag.color, 5);
-                this.fragments.splice(i, 1);
+            if (!orb.alive) {
+                this.xpOrbs.splice(i, 1);
             }
         }
 
@@ -948,16 +918,22 @@ export class Game {
         }
 
         if (this.player.hp <= 0 || this.base.hp <= 0) {
+            if (this.player.hp <= 0 && this.player.phoenixWings && !this.player.phoenixWingsUsed) {
+                this.player.hp = Math.floor(this.player.maxHp * 0.5);
+                this.player.phoenixWingsUsed = true;
+                this.player.invulnerable = true;
+                this.player.invulnerableTimer = 0;
+                this.particles.emit(this.player.x, this.player.y, '#ffc107', 30);
+                this.damageNumbers.add(this.player.x, this.player.y - 40, 'PHOENIX!', '#ffc107');
+                this.screenShake.trigger(8, 0.4);
+                return;
+            }
             this.gameOver = true;
             this.gameoverLevel.textContent = this.roundManager.currentRound;
             this.gameoverKills.textContent = this.killCount;
             this.gameoverPanel.classList.remove('hidden');
             this.input.cursor.setCursor('ui');
             this.screenShake.trigger(10, 0.5);
-        }
-
-        if (this.roundManager.roundComplete) {
-            this.showUpgrades();
         }
     }
 
@@ -972,6 +948,40 @@ export class Game {
         this.drawGrid();
 
         this.chestSystem.render(this.ctx);
+
+        if (this.chestSystem.promptVisible && this.chestSystem.nearestChest) {
+            const chest = this.chestSystem.nearestChest;
+            const sx = chest.x;
+            const sy = chest.y - 45;
+            const canAfford = this.shop.coins >= this.chestSystem.chestCost;
+
+            this.ctx.font = 'bold 14px sans-serif';
+            this.ctx.textAlign = 'center';
+
+            const text = canAfford
+                ? '[E] Open (' + this.chestSystem.chestCost + ' coins)'
+                : 'Need ' + this.chestSystem.chestCost + ' coins';
+
+            const tw = this.ctx.measureText(text).width;
+            const px = 10;
+            const py = 6;
+            const bw = tw + px * 2;
+            const bh = 22 + py * 2;
+
+            this.ctx.fillStyle = canAfford ? 'rgba(20, 20, 30, 0.9)' : 'rgba(50, 20, 20, 0.9)';
+            this.ctx.beginPath();
+            this.ctx.roundRect(sx - bw / 2, sy - bh / 2, bw, bh, 6);
+            this.ctx.fill();
+
+            this.ctx.strokeStyle = canAfford ? '#4caf50' : '#f44336';
+            this.ctx.lineWidth = 1;
+            this.ctx.beginPath();
+            this.ctx.roundRect(sx - bw / 2, sy - bh / 2, bw, bh, 6);
+            this.ctx.stroke();
+
+            this.ctx.fillStyle = canAfford ? '#4caf50' : '#f44336';
+            this.ctx.fillText(text, sx, sy + 5);
+        }
 
         this.base.render(this.ctx, this.camera, this.player.x, this.player.y, this.input.mouse.x, this.input.mouse.y);
 
@@ -1019,8 +1029,8 @@ export class Game {
         }
 
         this.particles.render(this.ctx);
-        for (const frag of this.fragments) {
-            frag.render(this.ctx);
+        for (const orb of this.xpOrbs) {
+            orb.render(this.ctx);
         }
         this.damageNumbers.render(this.ctx);
 
@@ -1037,13 +1047,6 @@ export class Game {
         if (this.damageFlash > 0) {
             this.ctx.globalAlpha = this.damageFlash * 0.4;
             this.ctx.fillStyle = '#f44336';
-            this.ctx.fillRect(0, 0, this.width, this.height);
-            this.ctx.globalAlpha = 1;
-        }
-
-        if (this.levelUpFlash > 0) {
-            this.ctx.globalAlpha = this.levelUpFlash * 0.3;
-            this.ctx.fillStyle = '#ffd54f';
             this.ctx.fillRect(0, 0, this.width, this.height);
             this.ctx.globalAlpha = 1;
         }
@@ -1073,13 +1076,13 @@ export class Game {
             screenCenter.x, screenCenter.y, innerRadius,
             screenCenter.x, screenCenter.y, outerRadius
         );
-        gradient.addColorStop(0, 'oklch(0 0 0 / 0)');
-        gradient.addColorStop(0.3, 'oklch(0.05 0 0 / 0.05)');
-        gradient.addColorStop(0.5, 'oklch(0.08 0 0 / 0.15)');
-        gradient.addColorStop(0.65, 'oklch(0.1 0 0 / 0.3)');
-        gradient.addColorStop(0.8, 'oklch(0.08 0 0 / 0.55)');
-        gradient.addColorStop(0.9, 'oklch(0.05 0 0 / 0.75)');
-        gradient.addColorStop(1, 'oklch(0.03 0 0 / 0.95)');
+        gradient.addColorStop(0, 'rgba(18, 18, 26, 0)');
+        gradient.addColorStop(0.3, 'rgba(18, 18, 26, 0.05)');
+        gradient.addColorStop(0.5, 'rgba(18, 18, 26, 0.15)');
+        gradient.addColorStop(0.65, 'rgba(18, 18, 26, 0.3)');
+        gradient.addColorStop(0.8, 'rgba(18, 18, 26, 0.55)');
+        gradient.addColorStop(0.9, 'rgba(18, 18, 26, 0.75)');
+        gradient.addColorStop(1, 'rgba(18, 18, 26, 1)');
 
         this.ctx.fillStyle = gradient;
         this.ctx.fillRect(0, 0, this.width, this.height);
@@ -1096,9 +1099,29 @@ export class Game {
             this._prevMaxHp = this.player.maxHp;
         }
 
+        const xpProgress = this.xpSystem.getProgress();
+        const xpCurrent = this.xpSystem.xp;
+        const xpNeeded = this.xpSystem.getThreshold();
+        if (this._prevXp !== xpProgress || this._prevLevel !== this.xpSystem.level) {
+            this.xpBarFill.style.width = (xpProgress * 100) + '%';
+            this.xpBarLevel.textContent = 'LVL ' + (this.xpSystem.level + 1);
+            this.xpBarText.textContent = xpCurrent + ' / ' + xpNeeded;
+            this._prevXp = xpProgress;
+            this._prevLevel = this.xpSystem.level;
+        }
+
         if (this._prevCoins !== this.shop.coins) {
             this.coinsCount.textContent = this.shop.coins;
             this._prevCoins = this.shop.coins;
+        }
+
+        if (this._prevWeapon !== this.player.currentWeapon || this._prevWeaponLevel !== this.player.weaponLevel) {
+            const weaponData = WEAPONS[this.player.currentWeapon];
+            this.weaponIcon.textContent = weaponData.icon;
+            this.weaponName.textContent = weaponData.name;
+            this.weaponLevel.textContent = 'Lv.' + this.player.weaponLevel;
+            this._prevWeapon = this.player.currentWeapon;
+            this._prevWeaponLevel = this.player.weaponLevel;
         }
 
         const roundText = 'ROUND ' + this.roundManager.currentRound;
@@ -1108,15 +1131,9 @@ export class Game {
         }
 
         if (this.roundManager.roundActive) {
-            const timeLeft = Math.ceil(this.roundManager.timer);
-            this.waveTimer.textContent = timeLeft + 's';
             const enemyCount = this.roundManager.enemies.length;
             this.waveEnemies.textContent = 'ENEMIES: ' + enemyCount;
-        } else if (this.isShowingRoundUpgrades) {
-            this.waveTimer.textContent = 'SHOP';
-            this.waveEnemies.textContent = '';
         } else {
-            this.waveTimer.textContent = '';
             this.waveEnemies.textContent = '';
         }
 
@@ -1125,15 +1142,6 @@ export class Game {
             const maxCd = ABILITIES.explosion.cooldown;
             this.abilityCooldown.style.height = (cd / maxCd * 100) + '%';
         }
-
-        if (this._prevFragments !== this.fragmentCount) {
-            this.fragmentsCount.textContent = this.fragmentCount;
-            this._prevFragments = this.fragmentCount;
-        }
-
-        const coreProgress = this.coreEvolution.getProgress();
-        this.coreCircleFill.style.strokeDashoffset = circumference * (1 - coreProgress);
-        this.coreCircleLevel.textContent = this.coreEvolution.level + 1;
     }
 
     drawGrid() {

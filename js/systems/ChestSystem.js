@@ -22,9 +22,9 @@ export class Chest {
         ctx.translate(this.x, this.y + bob);
 
         ctx.shadowColor = '#ffd54f';
-        ctx.shadowBlur = 8 + Math.sin(this.glowTimer) * 4;
+        ctx.shadowBlur = 12 + Math.sin(this.glowTimer) * 6;
 
-        ctx.fillStyle = '#8d6e34';
+        ctx.fillStyle = '#c9a01a';
         ctx.strokeStyle = '#ffd54f';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -47,6 +47,8 @@ export class ChestSystem {
         this.chests = [];
         this.chestCost = 20;
         this.pendingReward = null;
+        this.nearestChest = null;
+        this.promptVisible = false;
     }
 
     spawnChest(x, y) {
@@ -61,11 +63,35 @@ export class ChestSystem {
         return this.chests.length > 0 && coins >= this.chestCost;
     }
 
-    openChest() {
-        if (this.chests.length === 0) return null;
+    findNearestChest(playerX, playerY, pickupRadius) {
+        this.nearestChest = null;
+        this.promptVisible = false;
+        const pr = pickupRadius + 40;
+        for (const chest of this.chests) {
+            const dx = chest.x - playerX;
+            const dy = chest.y - playerY;
+            if (dx * dx + dy * dy < pr * pr) {
+                this.nearestChest = chest;
+                this.promptVisible = true;
+                return chest;
+            }
+        }
+        return null;
+    }
 
-        const chest = this.chests[0];
-        this.chests.splice(0, 1);
+    openNearestChest(coins) {
+        if (!this.nearestChest) return null;
+        if (coins < this.chestCost) return null;
+
+        const chest = this.nearestChest;
+        const idx = this.chests.indexOf(chest);
+        if (idx !== -1) this.chests.splice(idx, 1);
+
+        const chestX = chest.x;
+        const chestY = chest.y;
+
+        this.nearestChest = null;
+        this.promptVisible = false;
 
         const roll = Math.random();
         let rarity;
@@ -80,7 +106,7 @@ export class ChestSystem {
         const pool = CHEST_REWARDS.filter(r => r.rarity === rarity);
         const reward = pool[Math.floor(Math.random() * pool.length)];
 
-        this.pendingReward = { ...reward, chestX: chest.x, chestY: chest.y };
+        this.pendingReward = { ...reward, chestX, chestY };
         return this.pendingReward;
     }
 

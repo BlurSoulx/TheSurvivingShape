@@ -1,5 +1,6 @@
 import { Entity } from './Entity.js';
-import { Projectile } from './Projectile.js';
+import { Projectile } from '../entities/Projectile.js';
+import { getWeaponStats } from '../data/weapons.js';
 
 export class Player extends Entity {
     constructor(x, y) {
@@ -12,9 +13,8 @@ export class Player extends Entity {
         this.angle = 0;
 
         this.shootCooldown = 0;
-        this.shootRate = 1.0;
-        this.projectileSpeed = 400;
-        this.projectileDamage = 1;
+        this.currentWeapon = 'pistol';
+        this.weaponLevel = 1;
 
         this.screenX = 0;
         this.screenY = 0;
@@ -24,8 +24,12 @@ export class Player extends Entity {
         this.invulnerableDuration = 0.8;
         this.blinkTimer = 0;
 
-        this.pierce = 0;
+        this.bracketA = 0;
+        this.bracketB = 0;
+        this.bracketC = 0;
+
         this.critChance = 0;
+        this.critDamage = 2;
         this.armor = 0;
         this.hpRegen = 0;
         this.thorns = 0;
@@ -33,14 +37,71 @@ export class Player extends Entity {
         this.chainLightning = 0;
         this.burnDamage = 0;
         this.bounce = 0;
-        this.multishot = 0;
-        this.coinMult = 0;
         this.pickupRadius = 80;
+
+        this.attackRange = 500;
+        this.lifesteal = 0;
+        this.soulsOnKill = 0;
+        this.frostNova = false;
+        this.frostNovaTimer = 0;
+        this.deathSpiral = false;
+        this.holyShield = false;
+        this.holyShieldTimer = 0;
+        this.holyShieldActive = false;
+        this.blackHole = false;
+        this.phoenixWings = false;
+        this.phoenixWingsUsed = false;
+        this.megaCoins = false;
+        this.pulseTimer = 0;
+    }
+
+    getWeaponStats() {
+        return getWeaponStats(this.currentWeapon, this.weaponLevel);
+    }
+
+    getEffectiveDamage() {
+        const ws = this.getWeaponStats();
+        const baseDmg = ws.damage;
+        const bracketA = 1 + this.bracketA;
+        const bracketB = 1 + this.bracketB;
+        const bracketC = 1 + this.bracketC;
+        return baseDmg * bracketA * bracketB * bracketC;
+    }
+
+    getFireRate() {
+        const ws = this.getWeaponStats();
+        return ws.fireRate;
+    }
+
+    getProjectileSpeed() {
+        const ws = this.getWeaponStats();
+        return ws.speed;
+    }
+
+    getProjectileCount() {
+        const ws = this.getWeaponStats();
+        return ws.projectiles + Math.floor(this.weaponLevel / 2);
+    }
+
+    getSpread() {
+        const ws = this.getWeaponStats();
+        return ws.spread;
     }
 
     takeDamage(amount) {
         if (this.invulnerable) return;
-        this.hp -= amount;
+
+        if (this.holyShieldActive) {
+            this.holyShieldActive = false;
+            return;
+        }
+
+        let dmg = amount;
+        if (this.armor > 0) {
+            dmg = Math.max(1, dmg - this.armor);
+        }
+
+        this.hp -= dmg;
         this.invulnerable = true;
         this.invulnerableTimer = 0;
     }
@@ -63,10 +124,12 @@ export class Player extends Entity {
         this.screenX = this.x - camera.x;
         this.screenY = this.y - camera.y;
 
-        this.angle = Math.atan2(
-            input.mouse.y - this.screenY,
-            input.mouse.x - this.screenX
-        );
+        this.mouseWorldX = input.mouse.x + camera.x;
+        this.mouseWorldY = input.mouse.y + camera.y;
+
+        const mdx = this.mouseWorldX - this.x;
+        const mdy = this.mouseWorldY - this.y;
+        this.angle = Math.atan2(mdy, mdx);
 
         this.shootCooldown -= deltaTime;
 
@@ -78,6 +141,20 @@ export class Player extends Entity {
                 this.blinkTimer = 0;
             }
         }
+
+        if (this.holyShield && !this.holyShieldActive) {
+            this.holyShieldTimer += deltaTime;
+            if (this.holyShieldTimer >= 10) {
+                this.holyShieldActive = true;
+                this.holyShieldTimer = 0;
+            }
+        }
+
+        if (this.frostNova) {
+            this.frostNovaTimer += deltaTime;
+        }
+
+        this.pulseTimer += deltaTime;
 
         super.update(deltaTime);
 
@@ -92,23 +169,36 @@ export class Player extends Entity {
         }
     }
 
-    tryShoot(input) {
+    autoShoot(enemies) {
         if (this.shootCooldown > 0) return null;
-        if (!input.mouse.down) return null;
 
-        this.shootCooldown = this.shootRate;
+        let hasTarget = false;
+        for (const enemy of enemies) {
+            if (!enemy.alive) continue;
+            const dx = enemy.x - this.x;
+            const dy = enemy.y - this.y;
+            if (dx * dx + dy * dy < this.attackRange * this.attackRange) {
+                hasTarget = true;
+                break;
+            }
+        }
+        if (!hasTarget) return null;
 
-        const count = 1 + (this.multishot || 0);
-        const spread = 0.15;
+        this.shootCooldown = this.getFireRate();
+
         const baseAngle = this.angle;
+        const count = this.getProjectileCount();
+        const spread = this.getSpread();
+        const dmg = this.getEffectiveDamage();
+        const speed = this.getProjectileSpeed();
 
         if (count === 1) {
             return [new Projectile(
                 this.x + Math.cos(baseAngle) * (this.radius + 5),
                 this.y + Math.sin(baseAngle) * (this.radius + 5),
                 baseAngle,
-                this.projectileSpeed,
-                this.projectileDamage
+                speed,
+                dmg
             )];
         }
 
@@ -119,8 +209,8 @@ export class Player extends Entity {
                 this.x + Math.cos(baseAngle + offset) * (this.radius + 5),
                 this.y + Math.sin(baseAngle + offset) * (this.radius + 5),
                 baseAngle + offset,
-                this.projectileSpeed,
-                this.projectileDamage
+                speed,
+                dmg
             ));
         }
         return projectiles;
@@ -133,6 +223,15 @@ export class Player extends Entity {
 
         ctx.save();
         ctx.translate(this.x, this.y);
+
+        if (this.holyShieldActive) {
+            ctx.globalAlpha = 0.3 + Math.sin(this.pulseTimer * 4) * 0.1;
+            ctx.fillStyle = '#ffc107';
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius + 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+        }
 
         ctx.fillStyle = '#4fc3f7';
         ctx.strokeStyle = '#81d4fa';

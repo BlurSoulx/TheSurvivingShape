@@ -15,37 +15,9 @@
 
 #hud-top {
     display: flex;
-    justify-content: center;
-    align-items: flex-start;
-}
-
-#wave-info {
-    color: #aaa;
-    font-size: 14px;
-    font-weight: bold;
-    letter-spacing: 1px;
-    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 10px;
-}
-
-#wave-timer {
-    color: #ffd54f;
-    font-size: 18px;
-    font-weight: 900;
-}
-
-#wave-level {
-    color: #ffd54f;
-}
-
-#wave-dot {
-    color: #555;
-    font-size: 8px;
-}
-
-#wave-enemies {
-    color: #aaa;
+    width: 100%;
 }
 
 #boss-hp-container {
@@ -254,4 +226,26 @@
 #coins-icon {
     font-size: 16px;
     line-height: 1;
+}
+
+#weapon-display {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: bold;
+    background: rgba(26, 26, 46, 0.8);
+    border: 1px solid #4fc3f7;
+    border-radius: 8px;
+    padding: 6px 12px;
+    color: #4fc3f7;
+}
+
+#weapon-icon {
+    font-size: 18px;
+}
+
+#weapon-level {
+    color: #888;
+    font-size: 12px;
 }

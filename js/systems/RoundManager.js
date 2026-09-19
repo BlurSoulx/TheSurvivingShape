@@ -13,39 +13,31 @@ export class RoundManager {
     constructor() {
         this.currentRound = 0;
         this.timer = 0;
-        this.roundDuration = 15;
-        this.baseRoundDuration = 15;
         this.spawnTimer = 0;
-        this.spawnInterval = 0.5;
-        this.baseSpawnInterval = 0.5;
+        this.spawnInterval = 2.5;
+        this.minSpawnInterval = 0.3;
         this.enemies = [];
         this.enemyProjectiles = [];
         this.roundActive = false;
-        this.roundComplete = false;
         this.availableEnemies = ['square'];
         this.hpMult = 1.0;
         this.speedMult = 1.0;
         this.coinMult = 1.0;
-        this.bonusTime = 0;
-        this.roundCoinsEarned = 0;
         this.roundKills = 0;
-        this.roundFragments = 0;
         this.roundKillsByType = {};
         this.mapRadius = 800;
         this.massLevel = 0;
+        this.difficultyTimer = 0;
+        this.difficultyInterval = 30;
+        this.elapsedTime = 0;
+        this.maxEnemies = 5;
     }
 
     startRound() {
         this.currentRound++;
-        this.timer = this.roundDuration + this.bonusTime;
         this.spawnTimer = 0;
         this.roundActive = true;
-        this.roundComplete = false;
-        this.enemies = [];
-        this.enemyProjectiles = [];
-        this.roundCoinsEarned = 0;
         this.roundKills = 0;
-        this.roundFragments = 0;
         this.roundKillsByType = {};
         this._scaleDifficulty();
         this._updateAvailableEnemies();
@@ -55,7 +47,15 @@ export class RoundManager {
         const r = this.currentRound;
         this.hpMult = 1 + (r - 1) * 0.10;
         this.speedMult = 1 + (r - 1) * 0.03;
-        this.spawnInterval = Math.max(0.3, this.baseSpawnInterval - (r - 1) * 0.02);
+    }
+
+    _updateSpawnRate() {
+        const t = this.elapsedTime;
+        this.spawnInterval = Math.max(
+            this.minSpawnInterval,
+            2.5 - t * 0.015
+        );
+        this.maxEnemies = Math.floor(5 + t * 0.08);
     }
 
     _updateAvailableEnemies() {
@@ -65,17 +65,21 @@ export class RoundManager {
     update(deltaTime, camera, baseX, baseY, playerX, playerY, baseRadius = 30) {
         if (!this.roundActive) return;
 
-        this.timer -= deltaTime;
-        if (this.timer <= 0) {
-            this.timer = 0;
-            this.roundActive = false;
-            this.roundComplete = true;
-            return;
+        this.elapsedTime += deltaTime;
+
+        this.difficultyTimer += deltaTime;
+        if (this.difficultyTimer >= this.difficultyInterval) {
+            this.difficultyTimer = 0;
+            this.currentRound++;
+            this._scaleDifficulty();
+            this._updateAvailableEnemies();
         }
 
+        this._updateSpawnRate();
+
         this.spawnTimer += deltaTime;
-        if (this.spawnTimer >= this.spawnInterval) {
-            this.spawnTimer -= this.spawnInterval;
+        if (this.spawnTimer >= this.spawnInterval && this.enemies.length < this.maxEnemies) {
+            this.spawnTimer = 0;
             this._spawnEnemy(camera);
         }
 
@@ -99,6 +103,8 @@ export class RoundManager {
 
         if (Math.random() < 0.06) {
             enemy.isBrilliant = true;
+            enemy.hp = Math.round(enemy.hp * 3);
+            enemy.maxHp = enemy.hp;
         }
 
         this.enemies.push(enemy);
@@ -127,13 +133,8 @@ export class RoundManager {
     _updateEnemies(deltaTime, baseX, baseY, playerX, playerY, baseRadius = 30) {
         for (const enemy of this.enemies) {
             if (!enemy.alive) continue;
-            if (enemy.config.behavior === 'TARGET_PLAYER') {
-                enemy.update(deltaTime, playerX, playerY);
-            } else {
-                enemy.update(deltaTime, baseX, baseY, baseRadius);
-            }
+            enemy.update(deltaTime, playerX, playerY);
         }
-        this.enemies = this.enemies.filter(e => e.alive);
     }
 
     _handleEnemyShooting(playerX, playerY) {
