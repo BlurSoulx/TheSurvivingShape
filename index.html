@@ -22,7 +22,7 @@
                     <div id="xp-bar-bottom">
                         <span id="xp-bar-level">LVL 1</span>
                         <div id="wave-info">
-                            <span id="wave-level">ROUND 1</span>
+                            <span id="wave-level">00:00</span>
                             <span id="wave-dot">•</span>
                             <span id="wave-enemies">ENEMIES: 0</span>
                         </div>
@@ -66,6 +66,54 @@
             </div>
         </div>
         
+        <div id="stats-panel"></div>
+
+        <div id="main-menu">
+            <div id="main-menu-left">
+                <h1 id="main-menu-title"><span class="t-the">The</span> <span class="t-surviving">Surviving</span> <span class="t-shape">Shape</span></h1>
+                <p id="main-menu-subtitle">Survive &nbsp;·&nbsp; Collect &nbsp;·&nbsp; Expand</p>
+                <nav id="main-menu-buttons">
+                    <button class="menu-btn primary" id="menu-play"><span class="btn-icon">▶</span> PLAY</button>
+                    <button class="menu-btn ghost" id="menu-howto">HOW TO PLAY</button>
+                    <button class="menu-btn ghost" id="menu-settings">SETTINGS</button>
+                </nav>
+                <div id="main-menu-footer">WASD to move · Mouse to aim · E to open chests</div>
+            </div>
+            <div id="main-menu-right"></div>
+        </div>
+
+        <div id="character-select" class="hidden">
+            <div id="character-select-inner">
+                <h2>CHOOSE YOUR SHAPE</h2>
+                <div id="character-banner">
+                    <div id="character-banner-center">
+                        <div id="character-preview-name"></div>
+                        <div id="character-preview-title"></div>
+                        <div id="character-preview-desc"></div>
+                        <div id="character-preview-stats"></div>
+                    </div>
+                </div>
+                <button class="char-arrow" id="char-prev" aria-label="Previous">‹</button>
+                <button class="char-arrow" id="char-next" aria-label="Next">›</button>
+            </div>
+            <button id="character-confirm">PLAY</button>
+        </div>
+
+        <div id="howto-panel" class="hidden">
+            <div class="howto-card">
+                <h2>HOW TO PLAY</h2>
+                <ul>
+                    <li><b>WASD</b> — Move</li>
+                    <li><b>Mouse</b> — Aim (auto-shoot when enemy in range)</li>
+                    <li><b>E</b> — Open chest near you</li>
+                    <li><b>Q</b> — Explosion ability</li>
+                    <li><b>B / ESC</b> — Shop / Pause</li>
+                </ul>
+                <p>Kill enemies → collect fragments → deliver to the central base to expand the arena. Chests and level-ups give upgrades.</p>
+                <button class="menu-btn" id="howto-back">BACK</button>
+            </div>
+        </div>
+
         <div id="menus">
             <div id="shop-panel" class="hidden">
                 <h2>SHOP</h2>

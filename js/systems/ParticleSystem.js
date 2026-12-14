@@ -26,6 +26,25 @@ export class ParticleSystem {
         }
     }
 
+    emitCone(x, y, color, count, angle, spread) {
+        for (let i = 0; i < count; i++) {
+            const p = this._getFromPool();
+            if (!p) break;
+            const a = angle + (Math.random() - 0.5) * spread;
+            const speed = 80 + Math.random() * 90;
+            p.x = x;
+            p.y = y;
+            p.vx = Math.cos(a) * speed;
+            p.vy = Math.sin(a) * speed;
+            p.radius = 2 + Math.random() * 2.5;
+            p.color = color;
+            p.alpha = 1;
+            p.life = 0.25 + Math.random() * 0.2;
+            p.timer = 0;
+            p.active = true;
+        }
+    }
+
     _getFromPool() {
         for (let i = 0; i < this.pool.length; i++) {
             if (!this.pool[i].active) return this.pool[i];

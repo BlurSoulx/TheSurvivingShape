@@ -165,8 +165,27 @@
     width: 0%;
     background: linear-gradient(90deg, #388e3c, #4caf50, #66bb6a);
     border-radius: 10px;
-    transition: width 0.2s ease-out;
+    transition: width 0.2s ease-out, filter 0.15s, box-shadow 0.15s;
     box-shadow: 0 0 8px rgba(76, 175, 80, 0.5);
+}
+
+#xp-bar-fill.flash {
+    filter: brightness(1.6);
+    box-shadow: 0 0 16px rgba(76, 175, 80, 0.9);
+}
+
+@keyframes coinPop {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+}
+
+#coins-container.pop {
+    animation: coinPop 0.3s ease-out;
+}
+
+#xp-bar-container.pop {
+    animation: coinPop 0.3s ease-out;
 }
 
 #xp-bar-text {

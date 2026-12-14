@@ -270,8 +270,17 @@ export function getUpgradeValue(upgrade, currentLevel) {
     return base * level;
 }
 
+function weightedPick(pool) {
+    const totalWeight = pool.reduce((sum, u) => sum + RARITY_WEIGHTS[u.rarity], 0);
+    let roll = Math.random() * totalWeight;
+    for (const upgrade of pool) {
+        roll -= RARITY_WEIGHTS[upgrade.rarity];
+        if (roll <= 0) return upgrade;
+    }
+    return pool[pool.length - 1];
+}
+
 export function getRandomUpgrades(playerUpgrades, count = 3) {
-    const results = [];
     const available = UPGRADE_POOL.filter(u => {
         const current = playerUpgrades[u.id] || 0;
         return current < u.maxLevel;
@@ -281,26 +290,14 @@ export function getRandomUpgrades(playerUpgrades, count = 3) {
         return [];
     }
 
-    const shuffled = [...available].sort(() => Math.random() - 0.5);
+    const results = [];
+    const remaining = [...available];
 
-    for (const upgrade of shuffled) {
-        if (results.length >= count) break;
-
-        const roll = Math.random() * 100;
-        const rarityWeight = RARITY_WEIGHTS[upgrade.rarity];
-
-        if (roll <= rarityWeight * 0.5 || results.length < count - 1) {
-            results.push(upgrade);
-        }
+    for (let i = 0; i < count && remaining.length > 0; i++) {
+        const pick = weightedPick(remaining);
+        results.push(pick);
+        remaining.splice(remaining.indexOf(pick), 1);
     }
 
-    while (results.length < count && shuffled.length > 0) {
-        const idx = results.findIndex(u => u.rarity !== RARITY.LEGENDARY);
-        if (idx !== -1) {
-            results.splice(idx, 1);
-        }
-        results.push(shuffled.pop());
-    }
-
-    return results.slice(0, count);
+    return results;
 }

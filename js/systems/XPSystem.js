@@ -92,6 +92,9 @@ export class XPSystem {
         const container = panel.querySelector('.levelup-options');
         container.innerHTML = '';
 
+        const statsPanel = document.getElementById('stats-panel');
+        if (statsPanel) statsPanel.classList.add('visible');
+
         for (const upgrade of this.pendingUpgrades) {
             const currentLevel = this.upgrades[upgrade.id] || 0;
             const nextLevel = currentLevel + 1;
@@ -127,6 +130,14 @@ export class XPSystem {
                 this.selectUpgrade(upgrade.id);
             });
 
+            card.addEventListener('mouseenter', () => {
+                if (this.onPreviewUpgrade) this.onPreviewUpgrade(upgrade, currentLevel);
+            });
+
+            card.addEventListener('mouseleave', () => {
+                if (this.onPreviewClear) this.onPreviewClear();
+            });
+
             container.appendChild(card);
         }
 
@@ -136,6 +147,11 @@ export class XPSystem {
     _hidePanel() {
         const panel = document.getElementById('levelup-panel');
         if (panel) panel.classList.add('hidden');
+        const statsPanel = document.getElementById('stats-panel');
+        if (statsPanel) {
+            statsPanel.classList.remove('visible');
+            statsPanel.classList.remove('preview');
+        }
     }
 
     applyUpgrade(player, upgrade) {

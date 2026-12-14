@@ -1,15 +1,23 @@
 import { Entity } from './Entity.js';
 import { Projectile } from '../entities/Projectile.js';
 import { getWeaponStats } from '../data/weapons.js';
+import { CHARACTERS } from '../data/characters.js';
 
 export class Player extends Entity {
-    constructor(x, y) {
+    constructor(x, y, characterId = 'gunner') {
         super(x, y);
-        this.radius = 15;
+        this.characterId = characterId;
+        const ch = CHARACTERS[characterId] || CHARACTERS.gunner;
+        this.charColor = ch.color;
+        this.charStroke = ch.strokeColor;
+        this.charShape = ch.shape;
+        this.charDamageMult = ch.stats.damageMult || 1;
+        this.radius = ch.shape === 'diamond' ? 16 : 15;
         this.collisionRadius = 15;
-        this.speed = 200;
-        this.hp = 50;
-        this.maxHp = 50;
+        this.speed = ch.stats.speed || 200;
+        this.hp = ch.stats.hp || 50;
+        this.maxHp = ch.stats.hp || 50;
+        this.attackRange = ch.stats.attackRange || 500;
         this.angle = 0;
 
         this.shootCooldown = 0;
@@ -30,18 +38,19 @@ export class Player extends Entity {
 
         this.critChance = 0;
         this.critDamage = 2;
-        this.armor = 0;
+        this.armor = ch.stats.armor || 0;
         this.hpRegen = 0;
         this.thorns = 0;
         this.shieldHits = 0;
         this.chainLightning = 0;
         this.burnDamage = 0;
-        this.bounce = 0;
+        this.bounce = ch.stats.bounce || 0;
         this.pickupRadius = 80;
 
-        this.attackRange = 500;
-        this.lifesteal = 0;
+        this.lifesteal = ch.stats.lifesteal || 0;
         this.soulsOnKill = 0;
+        this.pierce = ch.stats.pierce || 0;
+        this.multishot = 0;
         this.frostNova = false;
         this.frostNovaTimer = 0;
         this.deathSpiral = false;
@@ -53,6 +62,11 @@ export class Player extends Entity {
         this.phoenixWingsUsed = false;
         this.megaCoins = false;
         this.pulseTimer = 0;
+        this.squashX = 1;
+        this.squashY = 1;
+        this.squashTimer = 0;
+        this.trail = [];
+        this.trailTimer = 0;
     }
 
     getWeaponStats() {
@@ -65,7 +79,26 @@ export class Player extends Entity {
         const bracketA = 1 + this.bracketA;
         const bracketB = 1 + this.bracketB;
         const bracketC = 1 + this.bracketC;
-        return baseDmg * bracketA * bracketB * bracketC;
+        return baseDmg * bracketA * bracketB * bracketC * (this.charDamageMult || 1);
+    }
+
+    applyCharacter(characterId) {
+        const ch = CHARACTERS[characterId] || CHARACTERS.gunner;
+        this.characterId = characterId;
+        this.charColor = ch.color;
+        this.charStroke = ch.strokeColor;
+        this.charShape = ch.shape;
+        this.charDamageMult = ch.stats.damageMult || 1;
+        this.speed = ch.stats.speed || 200;
+        this.maxHp = ch.stats.hp || 50;
+        this.hp = this.maxHp;
+        this.attackRange = ch.stats.attackRange || 500;
+        this.armor = ch.stats.armor || this.armor;
+        this.pierce = ch.stats.pierce || 0;
+        this.bounce = ch.stats.bounce || 0;
+        this.lifesteal = ch.stats.lifesteal || 0;
+        this.radius = ch.shape === 'diamond' ? 16 : 15;
+        this.collisionRadius = 15;
     }
 
     getFireRate() {
@@ -156,6 +189,29 @@ export class Player extends Entity {
 
         this.pulseTimer += deltaTime;
 
+        if (this.squashTimer > 0) {
+            this.squashTimer -= deltaTime;
+            const t = this.squashTimer / 0.1;
+            this.squashX = 1 - 0.12 * t * Math.sin(t * Math.PI * 2);
+            this.squashY = 1 + 0.12 * t * Math.sin(t * Math.PI * 2);
+            if (this.squashTimer <= 0) { this.squashX = 1; this.squashY = 1; }
+        }
+
+        const isMoving = this.vx !== 0 || this.vy !== 0;
+        if (isMoving) {
+            this.trailTimer += deltaTime;
+            if (this.trailTimer > 0.04) {
+                this.trail.push({ x: this.x, y: this.y, alpha: 0.35 });
+                this.trailTimer = 0;
+            }
+        } else {
+            this.trailTimer = 0;
+        }
+        for (let i = this.trail.length - 1; i >= 0; i--) {
+            this.trail[i].alpha -= deltaTime * 2.5;
+            if (this.trail[i].alpha <= 0) this.trail.splice(i, 1);
+        }
+
         super.update(deltaTime);
 
         const distSq = this.x * this.x + this.y * this.y;
@@ -185,6 +241,9 @@ export class Player extends Entity {
         if (!hasTarget) return null;
 
         this.shootCooldown = this.getFireRate();
+        this.squashTimer = 0.1;
+        this.squashX = 0.88;
+        this.squashY = 1.12;
 
         const baseAngle = this.angle;
         const count = this.getProjectileCount();
@@ -221,8 +280,18 @@ export class Player extends Entity {
             return;
         }
 
+        for (const t of this.trail) {
+            ctx.globalAlpha = t.alpha * 0.3;
+            ctx.fillStyle = '#4fc3f7';
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, this.radius * 0.6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
         ctx.save();
         ctx.translate(this.x, this.y);
+        ctx.scale(this.squashX, this.squashY);
 
         if (this.holyShieldActive) {
             ctx.globalAlpha = 0.3 + Math.sin(this.pulseTimer * 4) * 0.1;
@@ -233,20 +302,37 @@ export class Player extends Entity {
             ctx.globalAlpha = 1;
         }
 
-        ctx.fillStyle = '#4fc3f7';
-        ctx.strokeStyle = '#81d4fa';
+        ctx.fillStyle = this.charColor || '#4fc3f7';
+        ctx.strokeStyle = this.charStroke || '#81d4fa';
         ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        if (this.charShape === 'diamond') {
+            ctx.beginPath();
+            ctx.moveTo(0, -this.radius); ctx.lineTo(this.radius, 0); ctx.lineTo(0, this.radius); ctx.lineTo(-this.radius, 0);
+            ctx.closePath();
+            ctx.fill(); ctx.stroke();
+        } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
 
         ctx.strokeStyle = '#e0e0e0';
         ctx.lineWidth = 4;
         ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(0, 0, this.radius + 8, this.angle - 0.4, this.angle + 0.4);
-        ctx.stroke();
+        if (this.charShape === 'diamond') {
+            const len = 0.5;
+            ctx.beginPath();
+            const ax = Math.cos(this.angle) * (this.radius + 6);
+            const ay = Math.sin(this.angle) * (this.radius + 6);
+            ctx.moveTo(ax - Math.cos(this.angle + Math.PI/2) * 6, ay - Math.sin(this.angle + Math.PI/2) * 6);
+            ctx.lineTo(ax + Math.cos(this.angle + Math.PI/2) * 6, ay + Math.sin(this.angle + Math.PI/2) * 6);
+            ctx.stroke();
+        } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius + 8, this.angle - 0.4, this.angle + 0.4);
+            ctx.stroke();
+        }
 
         ctx.restore();
     }

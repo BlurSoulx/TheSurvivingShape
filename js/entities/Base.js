@@ -8,11 +8,23 @@ export class Base extends Entity {
         this.hp = 500;
         this.maxHp = 500;
         this.sides = 6;
-        this.hpBarOpacity = 0;
-        this.hpBarTargetOpacity = 0;
+        this.fragmentProgress = 0;
+        this.fragmentCount = 0;
+        this.fragmentNeeded = 50;
+        this.pulseTimer = 0;
+        this.flashTimer = 0;
+    }
+
+    flash() {
+        this.flashTimer = 0.3;
     }
 
     render(ctx, camera, playerX, playerY, mouseX, mouseY) {
+        this.pulseTimer += 1 / 60;
+        if (this.flashTimer > 0) this.flashTimer -= 1 / 60;
+
+        const pulse = Math.sin(this.pulseTimer * 2) * 0.15;
+
         ctx.fillStyle = '#1b5e20';
         ctx.strokeStyle = '#4caf50';
         ctx.lineWidth = 3;
@@ -34,9 +46,26 @@ export class Base extends Entity {
         ctx.arc(this.x, this.y, 12, 0, Math.PI * 2);
         ctx.fill();
 
-        const dx = playerX - this.x;
-        const dy = playerY - this.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
+        const ringRadius = this.radius + 12;
+        ctx.strokeStyle = 'rgba(79, 195, 247, 0.15)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, ringRadius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (this.fragmentProgress > 0) {
+            const startAngle = -Math.PI / 2;
+            const endAngle = startAngle + (Math.PI * 2) * Math.min(this.fragmentProgress, 1);
+
+            ctx.strokeStyle = this.flashTimer > 0 ? '#fff' : '#4fc3f7';
+            ctx.lineWidth = 4;
+            ctx.shadowColor = '#4fc3f7';
+            ctx.shadowBlur = 8 + pulse * 10;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, ringRadius, startAngle, endAngle);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
 
         const screenMx = mouseX + camera.x;
         const screenMy = mouseY + camera.y;
@@ -44,53 +73,15 @@ export class Base extends Entity {
         const dmy = screenMy - this.y;
         const mouseDist = Math.sqrt(dmx * dmx + dmy * dmy);
 
-        this.hpBarTargetOpacity = (dist < 80 || mouseDist < this.radius + 20) ? 1 : 0;
-
-        const fadeSpeed = 4;
-        if (this.hpBarOpacity < this.hpBarTargetOpacity) {
-            this.hpBarOpacity = Math.min(this.hpBarOpacity + fadeSpeed * (1 / 60), 1);
-        } else if (this.hpBarOpacity > this.hpBarTargetOpacity) {
-            this.hpBarOpacity = Math.max(this.hpBarOpacity - fadeSpeed * (1 / 60), 0);
+        if (this._hideTooltip) return;
+        if (mouseDist < this.radius + 25) {
+            const text = this.fragmentCount + ' / ' + this.fragmentNeeded;
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#4fc3f7';
+            ctx.fillText(text, this.x, this.y - this.radius - 30);
         }
-
-        if (this.hpBarOpacity > 0) {
-            const barWidth = 50;
-            const barHeight = 5;
-            const barX = this.x - barWidth / 2;
-            const barY = this.y - this.radius - 20;
-            const cornerRadius = 3;
-
-            ctx.globalAlpha = this.hpBarOpacity;
-
-            ctx.fillStyle = '#1a1a2e';
-            this.roundRect(ctx, barX - 1, barY - 1, barWidth + 2, barHeight + 2, cornerRadius + 1);
-            ctx.fill();
-
-            const hpPercent = this.hp / this.maxHp;
-            let barColor = '#4caf50';
-            if (hpPercent < 0.3) barColor = '#f44336';
-            else if (hpPercent < 0.6) barColor = '#ff9800';
-
-            ctx.fillStyle = barColor;
-            this.roundRect(ctx, barX, barY, barWidth * hpPercent, barHeight, cornerRadius);
-            ctx.fill();
-
-            ctx.globalAlpha = 1;
-        }
-    }
-
-    roundRect(ctx, x, y, w, h, r) {
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.lineTo(x + w - r, y);
-        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-        ctx.lineTo(x + w, y + h - r);
-        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-        ctx.lineTo(x + r, y + h);
-        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-        ctx.lineTo(x, y + r);
-        ctx.quadraticCurveTo(x, y, x + r, y);
-        ctx.closePath();
     }
 
     takeDamage(amount) {

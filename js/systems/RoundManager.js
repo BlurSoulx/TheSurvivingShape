@@ -31,6 +31,8 @@ export class RoundManager {
         this.difficultyInterval = 30;
         this.elapsedTime = 0;
         this.maxEnemies = 5;
+        this.bonusTime = 0;
+        this.roundCoinsEarned = 0;
     }
 
     startRound() {
