@@ -298,6 +298,24 @@
     background: #d32f2f;
 }
 
+#pause-menu {
+    background: transparent;
+    color: #9aa0b5;
+    border: 1px solid #55607a;
+    border-radius: 8px;
+    padding: 12px 24px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: none;
+    letter-spacing: 1px;
+    transition: background 0.2s, color 0.2s;
+}
+
+#pause-menu:hover {
+    background: rgba(154, 160, 181, 0.15);
+    color: #e6e9f2;
+}
+
 #chest-reward-popup {
     position: absolute;
     top: 0;

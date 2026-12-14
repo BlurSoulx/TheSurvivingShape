@@ -190,6 +190,12 @@ export class Game {
 
         document.getElementById('pause-resume').addEventListener('click', () => this.togglePause());
         document.getElementById('pause-restart').addEventListener('click', () => this.restart());
+        const pauseMenu = document.getElementById('pause-menu');
+        if (pauseMenu) {
+            pauseMenu.addEventListener('click', () => this.backToMenu());
+            pauseMenu.addEventListener('mouseover', () => this.input.cursor.setCursor('uiHover'));
+            pauseMenu.addEventListener('mouseout', () => this.input.cursor.setCursor('ui'));
+        }
 
         window.addEventListener('keydown', (e) => {
             if (this.gameOver) return;
@@ -737,6 +743,31 @@ export class Game {
     openMainMenu() {
         this.inMainMenu = true;
         if (this.mainMenu) this.mainMenu.classList.remove('hidden');
+        this._syncMenuHud();
+        this.input.cursor.setCursor('ui');
+    }
+
+    // Reinicia la partida y vuelve al menu principal (boton MAIN MENU del pause)
+    backToMenu() {
+        this.restart();
+        // estado de sesion nuevo: sin estructuras, cofres ni monedas de la partida anterior
+        this.baseDefense = new BaseDefense();
+        this.placementSystem = new PlacementSystem();
+        this.chestSystem = new ChestSystem();
+        this.shop = new Shop();
+        this.inMainMenu = true;
+        this.isTransitioning = false;
+        this._afterZoom = null;
+        this.paused = false;
+        this.gameOver = false;
+        if (this.characterSelect) this.characterSelect.classList.add('hidden');
+        if (this.chestRewardPopup) this.chestRewardPopup.classList.add('hidden');
+        if (this.mainMenu) {
+            this.mainMenu.classList.remove('hidden');
+            this.mainMenu.style.opacity = '';
+            this.mainMenu.style.pointerEvents = '';
+        }
+        this.camera.setMenuView();
         this._syncMenuHud();
         this.input.cursor.setCursor('ui');
     }
